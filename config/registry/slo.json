@@ -26,7 +26,7 @@
       "description": "Highest share of failed tier-1 gate verdicts among the last slo.sample_window_events: none (D-337, the target is the whole; it was 20, a first value plan v3 §9.2 never set). A red verdict breaches it, and slo.breached asks the PR that removes the cause.",
       "x-readers": [
         "docs/process/EVENTS.md",
-        "scripts/lib/model.py",
+        "scripts/lib/model_measured.py",
         "scripts/lib/slo.py"
       ]
     },
@@ -38,7 +38,7 @@
       "description": "Deprecated (D-351): measured the Origin-era local tier-1 gate, which no longer exists; the canonical gate ceiling on GitHub is REQ-gate-60s (60 s). Removed in a later revision (D-068 (3), expand->contract). Was: Tier-1 gate wall time (sum of its stages) that the slo.percentile percentile (100, the slowest, D-337) of the last slo.sample_window_events tier-1 verdicts may not exceed.",
       "x-readers": [
         "docs/domain/decisions/D-351.md",
-        "scripts/lib/model.py"
+        "scripts/lib/model_measured.py"
       ],
       "deprecated": true
     },
@@ -60,7 +60,7 @@
       "description": "Fewest pr.merged events allowed in any slo.merged_window_s window, the pace of 1,000 PRs a day (plan v3 §9.2: the last 42 merges within 60 minutes).",
       "x-readers": [
         "docs/process/EVENTS.md",
-        "scripts/lib/model.py",
+        "scripts/lib/model_measured.py",
         "scripts/lib/slo.py"
       ]
     },
@@ -134,7 +134,7 @@
       "description": "Queue time (pr.ready to pr.merged of the same head) that the slo.percentile percentile (100, the slowest, D-337) of the last slo.sample_window_events merged PRs may not exceed. First value: three tier-2 runs of about 240 s (premise P-15, plan v3 §9.2) plus margin; tuned by a PR when slo.breached asks.",
       "x-readers": [
         "docs/process/EVENTS.md",
-        "scripts/lib/model.py",
+        "scripts/lib/model_measured.py",
         "scripts/lib/slo.py"
       ]
     }

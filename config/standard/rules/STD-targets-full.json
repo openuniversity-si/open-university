@@ -9,7 +9,7 @@
   ],
   "check": {
     "kind": "function",
-    "ref": "scripts/lib/model.py:target_errors"
+    "ref": "scripts/lib/model_standard.py:target_errors"
   },
   "basis": [
     "D-337"

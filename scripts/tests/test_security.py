@@ -216,7 +216,7 @@ class RealRepository(unittest.TestCase):
         std = found['STD-model-independent-approval']
         self.assertEqual(std['state'], 'blocking')
         self.assertEqual(std['rule']['check'],
-                         {'kind': 'function', 'ref': 'scripts/lib/model.py:independently_approved'})
+                         {'kind': 'function', 'ref': 'scripts/lib/model_decisions.py:independently_approved'})
         self.assertIn('STD-train-ownership-refusals', model.unexercised_rules(found, ROOT))
         warnings = model.security_findings(found, ROOT, today='2026-11-22')
         self.assertFalse(any(line.startswith('CTRL-ssdf-po.2:') for line in warnings), warnings)
