@@ -30,8 +30,6 @@ MARK = '\x1e'
 FIELD = '\x1f'
 PR_NUMBER = re.compile(r'#([0-9]+)')
 MERGE_BRANCH = re.compile(r'^Merge pull request #[0-9]+ from [^/]+/(\S+)')
-FIXES_PR = re.compile(r'^Fixes-PR:\s*#?([0-9]+)', re.MULTILINE | re.IGNORECASE)
-REVERT_SUBJECT = re.compile(r'^Revert\b', re.IGNORECASE)
 FRONT_MATTER = re.compile(r'^---\n(.*?)\n---\n', re.DOTALL)
 FROM_LINE = re.compile(r'^\s*FROM\s+(?:--[^\s]+\s+)*([^\s]+)(?:\s+AS\s+([^\s]+))?', re.IGNORECASE)
 PIPE_SHELL = re.compile(r'\b(?:curl|wget)\b[^\n|]*\|\s*(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:ba|da|z)?sh\b')
@@ -384,73 +382,36 @@ def measure_change_failure_rework(root, ladder, merges=None):
             'state': 'unmeasured',
             'escape_rate': None,
             'escapes_total': 0,
-            'escapes_by_source': {'reverts': 0, 'errata': 0, 'full_suite_regressions': 0, 'deploy_failures': 0, 'fixes_pr': 0},
+            'escapes_by_source': {'reverts': 0, 'errata': 0, 'full_suite_regressions': 0, 'fixes_pr': 0},
+            'deploy_failures': 0,
             'rework_rate': None,
             'reworked_prs': 0,
             'window_prs': 0,
             'target': target,
             'reason': 'no merged pull requests in git history',
         }
-    reverts, errata_hits, suite_regressions, deploy_failures, fixes_pr = set(), set(), set(), set(), set()
-
-    for merge in merges:
-        if REVERT_SUBJECT.search(merge['subject']):
-            reverts.add(f'sha:{merge["sha"]}')
-        for pr_num in FIXES_PR.findall(merge['body']):
-            fixes_pr.add(f'pr:{pr_num}')
-    # Also inspect non-merge commit subjects/bodies inside the merge window in one git call.
-    oldest_parents = merges[-1]['parents']
-    span = f'{oldest_parents[0]}..{merges[0]["sha"]}' if oldest_parents else merges[0]['sha']
-    commit_log = _git(root, 'log', '--no-merges', f'--format={MARK}%H{FIELD}%s{FIELD}%b', span)
-    for chunk in commit_log.split(MARK)[1:]:
-        parts = chunk.split(FIELD)
-        if len(parts) < len(('sha', 's', 'b')):
-            continue
-        c_sha, c_subj, c_body, *_ = parts
-        c_sha, c_subj = c_sha.strip(), c_subj.strip()
-        if REVERT_SUBJECT.search(c_subj):
-            reverts.add(f'commit:{c_sha}')
-        for pr_num in FIXES_PR.findall(c_body):
-            fixes_pr.add(f'pr:{pr_num}')
-
-    errata_data = _read_optional_json(Path(root) / spec['sources']['errata'])
-    for idx, entry in enumerate((errata_data or {}).get('errata') or []):
-        ref = entry.get('change') or entry.get('commit') or entry.get('sha') or f'entry:{idx}'
-        errata_hits.add(f'erratum:{ref}')
-
-    verdicts_data = _read_optional_json(Path(root) / spec['sources']['verdicts'])
-    runs = (verdicts_data or {}).get('runs') or []
-    ordered_runs = _sort_runs_chronologically(runs, 'completed') if runs else []
-    prev_ok = True
-    for run in ordered_runs:
-        ok = run.get('conclusion') == 'success'
-        if not ok and prev_ok:
-            sha = run.get('sha') or str(run.get('id', ''))
-            suite_regressions.add(f'suite:{sha}')
-        prev_ok = ok
+    import model  # the one rule of what escaped (read_escapes): one object per escaped change, errata of its own merge aside
+    window = {model._change_id(merge['sha'], merge['subject']) for merge in merges}
+    escapes = [item for item in model.read_escapes(root) if item['body']['escaped'] in window]
+    deploy_failures = set()  # not an escaped change: no merge is named, so it is counted apart and refuses on its own
 
     deploy_data = _read_optional_json(Path(root) / spec['sources']['deploy_live'])
     for run in (deploy_data or {}).get('runs') or []:
         if run.get('conclusion') != 'success' or 'rollback' in str(run.get('event', '')).lower():
             deploy_failures.add(f'deploy:{run.get("id", "unknown")}')
 
-    all_escapes = reverts | errata_hits | suite_regressions | deploy_failures | fixes_pr
-    escape_rate = len(all_escapes) / len(merges)
+    escape_rate = len(escapes) / len(merges)
     reworked_count, window_prs, rework_rate = _rework_within_window(root, merges, defaults['rework_window_prs'])
-    met = escape_rate <= target['max_escape_rate']
+    met = escape_rate <= target['max_escape_rate'] and not deploy_failures
     return {
         'number': spec['number'],
         'name': spec['name'],
         'state': 'met' if met else 'not-met',
         'escape_rate': _round_metric(escape_rate, digits),
-        'escapes_total': len(all_escapes),
-        'escapes_by_source': {
-            'reverts': len(reverts),
-            'errata': len(errata_hits),
-            'full_suite_regressions': len(suite_regressions),
-            'deploy_failures': len(deploy_failures),
-            'fixes_pr': len(fixes_pr),
-        },
+        'escapes_total': len(escapes),
+        'escapes_by_source': {source: sum(1 for item in escapes if source in item['body']['by'])
+                              for source in ('reverts', 'errata', 'full_suite_regressions', 'fixes_pr')},
+        'deploy_failures': len(deploy_failures),
         'rework_rate': _round_metric(rework_rate, digits),
         'reworked_prs': reworked_count,
         'window_prs': window_prs,

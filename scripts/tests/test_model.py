@@ -896,7 +896,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(found['INC-escape-5']['links'], [
             {'type': 'introduced-by', 'target': 'CHG-5'}, {'type': 'violates', 'target': 'REQ-escape-under-1'},
             {'type': 'fixed-by', 'target': 'CHG-7'}, {'type': 'fixed-by', 'target': 'CHG-6'}])
-        self.assertEqual(found['INC-escape-99']['body'], {'escaped': 'CHG-99', 'fixed_by': ['CHG-7']})
+        self.assertEqual(found['INC-escape-99']['body'], {'escaped': 'CHG-99', 'fixed_by': ['CHG-7'], 'by': ['fixes_pr']})
 
     def test_escapes_are_also_derived_from_full_suite_failures_reverts_and_post_merge_errata(self):
         import runs

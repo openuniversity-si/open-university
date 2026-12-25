@@ -1190,7 +1190,8 @@ def read_escapes(root):
         by the merge whose full-suite run turned green again);
     (4) post-merge entries in config/model/errata.json (an erratum not already present at the escaped change's merge).
     A Fixes-PR number no merge of HEAD carries still leaves a link to a change that does not exist (a warning of check),
-    never a guessed target."""
+    never a guessed target. `by` names the sources that found it (fixes_pr, reverts, full_suite_regressions, errata). The
+    trust report (trust_metrics, indicator 2) counts these same objects: this is the one rule of what escaped."""
     import runs
     found, merge_by_sha, known_changes, commit_to_merge, merge_records = {}, {}, set(), {}, []
     for line in _git(root, 'log', '--first-parent', '--merges', '--format=%H%x1f%s', 'HEAD').splitlines():
@@ -1215,7 +1216,7 @@ def read_escapes(root):
         matches = {owner[1] for csha, owner in commit_to_merge.items() if csha.startswith(token)}
         return next(iter(matches)) if len(matches) == 1 else None
 
-    def record(escaped, source, fixer=None, state='resolved'):
+    def record(escaped, source, by, fixer=None, state='resolved'):
         if not escaped or escaped == fixer:
             return
         key = escaped.removeprefix('CHG-')
@@ -1224,9 +1225,11 @@ def read_escapes(root):
             links = [{'type': 'introduced-by', 'target': escaped},
                      {'type': 'violates', 'target': ESCAPE_REQUIREMENT}]
             item = found[key] = _obj(f'INC-escape-{key}', 'INC', state, source, escaped, links)
-            item['body'] = {'escaped': escaped, 'fixed_by': []}
+            item['body'] = {'escaped': escaped, 'fixed_by': [], 'by': []}
         elif state == 'resolved' and item['state'] == 'open':
             item['state'] = 'resolved'
+        if by not in item['body']['by']:
+            item['body']['by'].append(by)
         if fixer and fixer not in item['body']['fixed_by']:
             item['body']['fixed_by'].append(fixer)
             item['links'].append({'type': 'fixed-by', 'target': fixer})
@@ -1234,13 +1237,13 @@ def read_escapes(root):
     for sha, fixer, text in merge_records:
         for listed in TRAILER_FIXES.findall(text):
             for number in re.findall(r'#?([0-9]+)', listed):
-                record(f'CHG-{number}', f'git:{sha}', fixer)
+                record(f'CHG-{number}', f'git:{sha}', 'fixes_pr', fixer)
         for target_sha in REVERT_COMMIT.findall(text):
-            record(resolve_commit(target_sha), f'git:{sha}', fixer)
+            record(resolve_commit(target_sha), f'git:{sha}', 'reverts', fixer)
         for match in REVERT_PR.finditer(text):
             number = match.group('merge') or match.group('pr')
             if f'CHG-{number}' in known_changes:
-                record(f'CHG-{number}', f'git:{sha}', fixer)
+                record(f'CHG-{number}', f'git:{sha}', 'reverts', fixer)
 
     verdicts = runs.read_verdicts(root) or {}
     episode = None
@@ -1251,12 +1254,12 @@ def read_escapes(root):
         change = merge_by_sha[sha]
         if run.get('conclusion') == 'success':
             if episode is not None:
-                record(episode[0], episode[1], change, state='resolved')
+                record(episode[0], episode[1], 'full_suite_regressions', change, state='resolved')
                 episode = None
         elif episode is None:
             episode = (change, f'{runs.VERDICTS_FILE} run {run.get("id", sha[:len("0123456789ab")])}')
     if episode is not None:
-        record(episode[0], episode[1], fixer=None, state='open')
+        record(episode[0], episode[1], 'full_suite_regressions', state='open')
 
     errata_path = Path(root) / ERRATA
     if errata_path.is_file():
@@ -1271,7 +1274,7 @@ def read_escapes(root):
             added = _git(root, 'log', '-S', ref, '--reverse', '--format=%H', '--', ERRATA).splitlines()
             fixer = next((commit_to_merge[c][1] for c in added if c in commit_to_merge and commit_to_merge[c][1] != escaped),
                          None)
-            record(escaped, ERRATA, fixer, state='resolved')
+            record(escaped, ERRATA, 'errata', fixer, state='resolved')
     return list(found.values())
 
 
