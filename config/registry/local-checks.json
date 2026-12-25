@@ -123,6 +123,14 @@
           "handler": "model:local_check",
           "stage": "local",
           "enabled": true
+        },
+        {
+          "id": "registry_readers",
+          "owner": "engine-config-check",
+          "budget_ms": 3000,
+          "handler": "registry_readers:local_check",
+          "stage": "local",
+          "enabled": true
         }
       ],
       "x-unit": "targets",
