@@ -439,12 +439,9 @@ class ProblemSpace(unittest.TestCase):
         decision = found['D-354']
         self.assertEqual((decision['state'], decision['authority']), ('accepted', 'owner'))
         self.assertTrue(model.independently_approved(decision))
-        self.assertEqual(
-            problem_space.unvalidated_needs(found),
-            ['NEED-autonomy', 'NEED-changeability', 'NEED-cost', 'NEED-knowledge', 'NEED-learning', 'NEED-quality', 'NEED-throughput'],
-        )
-        for ident in problem_space.unvalidated_needs(found):
-            self.assertFalse(model.covered(model.metamodel(ROOT), found[ident], model.incoming(found), found), ident)
+        self.assertEqual(problem_space.unvalidated_needs(found), [])
+        needs = sorted(id for id, item in found.items() if item['type'] == 'NEED')
+        self.assertEqual({found[ident]['state'] for ident in needs}, {'validated'})
         for ident in ('ST-capacity', 'ST-efficiency', 'ST-administration'):
             validated = found[ident]['body'].get('validated') or {}
             self.assertEqual(validated.get('by'), 'Torre', ident)

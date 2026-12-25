@@ -1,7 +1,7 @@
 {
   "id": "INT-open-university",
-  "statement": "Open University makes university courses that are already public easy to find and follow, free: a learner finds a course, follows its lessons in order and keeps their progress, on any device and with any ability, and their personal data is used only for that.",
+  "statement": "Open University: great lectures, arranged in order and made to be a pleasure to enter. Universal, free and luxurious: a learner finds a course, follows its lessons in order and keeps their progress, on any device and with any ability.",
   "state": "active",
   "owner": "Daniel",
-  "source": "docs/domain/CONTRACT.md"
+  "source": "apps/web/content/site/site-data.v2.json"
 }
