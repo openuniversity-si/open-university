@@ -1,7 +1,7 @@
 {
   "id": "VER-v9",
   "state": "effective",
-  "statement": "Padrão v9: the management method unchanged and the engineering standard as the catalog of config/standard/rules/, the rules of v8 among them, each with its check and mode (PADRAO-DEV, D-317). Effective as coordinator.padrao_version names v9.",
+  "statement": "Padrão v9: the management method unchanged and the engineering standard as the catalog of config/standard/rules/, each rule with its check and mode (PADRAO-DEV, D-317); the prose rules of v8 and the D-069 principles stay in their documents, outside the catalog (D-368). Effective as coordinator.padrao_version names v9.",
   "contains": "catalog",
   "supersedes": "VER-v8"
 }

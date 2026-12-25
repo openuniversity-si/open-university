@@ -21,8 +21,8 @@ contracts/model/. The objects are read from where each system keeps them; F1a re
   scripts/model show <id>          one object: type, state, source, and its links out and in
   scripts/model reflexion          the dependencies between components: convergent, divergent, absent
   scripts/model view               the component view (C4 level 3) as Mermaid, generated from the model
-  scripts/model seed-rules         writes config/standard/rules/<id>.json for every refusal, gate stage, D-069 principle
-                                   and the method that has no rule yet (never rewrites a rule)
+  scripts/model seed-rules         writes config/standard/rules/<id>.json for every refusal and gate stage that has no rule
+                                   yet (never rewrites a rule)
   scripts/model stamp [--check]    records linked target fingerprints in target_fingerprints on THREAT, REQ and ARC
                                    files so check flags suspect links when a target changes (--check refuses drift)
   scripts/model measure [--json F] the main metric (the share of active requirements whose chain is verified end to
@@ -82,10 +82,10 @@ from model_measured import (  # noqa: E402,F401
 from model_standard import (  # noqa: E402,F401
     _docline, _docstring, active_tailoring, CHALLENGE_STATE, CHALLENGES, check_file,
     discovered_stops, FIELD, GATE_STAGES, gate_stages, lapse_findings, lapse_line, lapsed_tailoring, LEVEL_FIELD,
-    management_findings, management_measure, METHOD, OPERATION_RELATIONS, PRINCIPLE, PRINCIPLES, PROPOSALS,
+    management_findings, management_measure, OPERATION_RELATIONS, PROPOSALS,
     read_proposals, read_rules, read_tailoring, read_versions, REGISTRY_KEYS, rule_findings, RULES, SEED_MARKER,
     SEED_NOTE, seed_rules, seeds, SHARE_MEASURES, skipped_stage_errors, skipped_stages, TAILORING, target_errors,
-    target_exempt, TARGET_KEYS, TARGETS_RULE, unexercised_rules, VERIFIER, VERSION_BASIS, VERSION_FOLDERS, VERSIONS)
+    target_exempt, TARGET_KEYS, TARGETS_RULE, unexercised_rules, VERIFIER, VERSION_FOLDERS, VERSIONS)
 from model_security import (  # noqa: E402,F401
     _called_in_ast, control_state, control_target_issue, derive_controls,
     function_check_issue, INERT_DATA_STATES, INERT_REQ_STATES, INERT_STD_STATES, read_advisories, read_controls,
@@ -526,7 +526,7 @@ def main(argv=None):
     commands.add_parser('reflexion', help='list the convergent, divergent and absent dependencies between components')
     shown = commands.add_parser('show')
     shown.add_argument('id')
-    commands.add_parser('seed-rules', help='write the seed rule of every refusal, gate stage, D-069 principle and the method')
+    commands.add_parser('seed-rules', help='write the seed rule of every refusal and gate stage')
     stamped = commands.add_parser('stamp', help='stamp target_fingerprints on THREAT, REQ and ARC records')
     stamped.add_argument('--check', action='store_true', help='exit 1 when any record is unstamped or stale without writing')
     measured = commands.add_parser('measure')

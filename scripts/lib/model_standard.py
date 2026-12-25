@@ -136,10 +136,6 @@ def rule_findings(found, root, stops=None, stages=None):
     return warnings
 
 
-PRINCIPLES = 'docs/process/principles/D-069.md'
-PRINCIPLE = re.compile(r'^### ([0-9]+)\. (.+)$', re.MULTILINE)
-METHOD = 'docs/padrao/METODO.md'
-VERSION_BASIS = {'v8': 'D-115'}  # the decision that made each version of the Padrão (docs/padrao/README.md)
 SEED_MARKER = 'Seeded by scripts/model seed-rules'
 SEED_NOTE = f'{SEED_MARKER} (PADRAO-DEV F1b); its statement, basis and types are to be reviewed.'
 
@@ -170,7 +166,8 @@ def _docline(path, function):
 
 
 def seeds(root, stops=None, stages=None):
-    """{rule id: rule} for every refusal, gate stage, D-069 principle and the method, the catalog's first content."""
+    """{rule id: rule} for every refusal and gate stage, the catalog's first content. The D-069 principles, the
+    rules of the Padrão and the method are documents and no rule of the catalog (D-368)."""
     root = Path(root)
     stops = discovered_stops(root) if stops is None else stops
     stages = gate_stages(root) if stages is None else stages
@@ -188,24 +185,6 @@ def seeds(root, stops=None, stages=None):
         found[f'STD-gate-{_slug(stage)}'] = {
             **base, 'statement': f'A change passes the gate stage "{stage}" on its exact head before it merges.',
             'state': 'blocking', 'check': {'kind': 'gate-stage', 'ref': stage}, 'basis': ['D-314']}
-    text = (root / PRINCIPLES).read_text() if (root / PRINCIPLES).is_file() else ''
-    for number, title in PRINCIPLE.findall(text.split('\n## Shared contract', 1)[0]):
-        found[f'STD-d069-{number}-{_slug(title)}'] = {
-            **base, 'statement': f'{title.rstrip(".")} (D-069 principle {number}).', 'state': 'draft',
-            'check': {'kind': 'judgment', 'ref': f'{PRINCIPLES}#{number}'}, 'basis': ['D-069']}
-    import config
-    current = config.get('coordinator.padrao_version')
-    listing = root / 'docs' / 'padrao' / current / 'padrao.json'
-    for rule in (_read_json(listing).get('rules', []) if listing.is_file() else []):
-        found[f'STD-padrao-{rule["id"]}'] = {
-            **base, 'applies_to': ['WORK'], 'state': 'draft', 'basis': [VERSION_BASIS.get(current, '')] if VERSION_BASIS.get(current) else [],
-            'statement': f'The agent follows the Padrão {current} rule {rule["id"]} ({listing.parent.relative_to(root).as_posix()}/{rule["file"]}).',
-            'check': {'kind': 'judgment', 'ref': f'{listing.parent.relative_to(root).as_posix()}/{rule["file"]}'}}
-    if (root / METHOD).is_file():
-        found['STD-metodo'] = {**base, 'applies_to': ['WORK'], 'state': 'draft', 'basis': [],
-                               'statement': 'Work follows the management method: program and project by PDCA, process and '
-                                            'operation by SDCA, one retrospective at every level.',
-                               'check': {'kind': 'judgment', 'ref': METHOD}}
     return {id: {'id': id, **{key: rule[key] for key in ('statement', 'state', 'owner', 'applies_to', 'check', 'basis',
                                                          'note')}}
             for id, rule in found.items()}
@@ -267,7 +246,7 @@ def read_versions(root):
         name = path.parent.name
         state = 'effective' if name == current else 'superseded' if number(name) < number(current) else 'draft'
         listed = [rule['id'] for rule in _read_json(path).get('rules', [])]
-        links = [{'type': 'contains', 'target': f'STD-padrao-{id}'} for id in listed] if state != 'superseded' else []
+        links = [{'type': 'contains', 'target': f'STD-padrao-{id}'} for id in listed if f'STD-padrao-{id}' in rules] if state != 'superseded' else []
         found.append(_obj(f'VER-{name}', 'VER', state, path.relative_to(root).as_posix(), path.read_text(), links))
     def contained(body):
         links = [{'type': 'contains', 'target': id} for id, item in sorted(rules.items()) if item['state'] != 'replaced']
