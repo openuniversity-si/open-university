@@ -1,8 +1,8 @@
 {
  "generated_by": "scripts/supply audit",
- "at": "2026-11-20T01:11:54Z",
+ "at": "2026-12-25T14:09:01Z",
  "lockfiles": {
-  "apps/web/pnpm-lock.yaml": "a8cf8b201b56a1dff19523279395742a32e321c00bb56fb369dba5f1ec9301e6"
+  "apps/web/pnpm-lock.yaml": "1253a898172db2348cd790a2e9ed2b1382dfb4e627c235916b79b1569de7f5f9"
  },
  "pipfiles": {
   "infra/service/requirements-lambda.txt": "94bbd035badb162139518b327e4a58fd47724386f7cac3b7f5708aa9c387e7a8",
