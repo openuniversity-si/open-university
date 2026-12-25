@@ -1,0 +1,13 @@
+{
+  "id": "direction",
+  "name": "Direction",
+  "group": "management",
+  "processes": [
+    "15288/12207 business or mission analysis",
+    "15288/12207 stakeholder needs and requirements definition",
+    "TOC Thinking Processes (Goal Tree, current reality tree, evaporating cloud, future reality tree, strategy and tactics tree)"
+  ],
+  "owner": "Daniel",
+  "measure": "Share of the conditions of the problem space that are met, and of the needs that serve one and are validated by the owner.",
+  "description": "The owner's intention and needs, and what comes before a requirement: the necessary conditions, the undesirable effects and their causes, the conflict, the injections and the strategy and tactics tree."
+}

@@ -1,7 +1,7 @@
 {
   "id": "WORK",
   "name": "work item",
-  "system": "work",
+  "system": "delivery",
   "states": [
     "queued",
     "claimed",

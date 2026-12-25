@@ -1,7 +1,7 @@
 {
   "id": "INC",
   "name": "incident",
-  "system": "operation",
+  "system": "delivery",
   "states": [
     "open",
     "mitigated",

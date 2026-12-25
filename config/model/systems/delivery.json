@@ -1,0 +1,23 @@
+{
+  "id": "delivery",
+  "name": "Construction and delivery",
+  "group": "engineering",
+  "processes": [
+    "15288/12207 implementation",
+    "15288/12207 integration",
+    "15288/12207 transition",
+    "SWEBOK 4 Software Construction",
+    "15288/12207 portfolio management",
+    "15288/12207 project planning",
+    "15288/12207 project assessment and control",
+    "SWEBOK 9 Software Engineering Management",
+    "15288/12207 operation",
+    "15288/12207 maintenance",
+    "15288/12207 infrastructure management",
+    "SWEBOK 6 Software Engineering Operations",
+    "SWEBOK 7 Software Maintenance"
+  ],
+  "owner": "capacity",
+  "measure": "Useful deliveries a day, the share of changes green on the first run, code files without a unit, and incidents with a cause.",
+  "description": "Units and their code, each change from draft to live, the work items that ask for it, and what runs afterwards: data stores, incidents and the requests of data subjects."
+}

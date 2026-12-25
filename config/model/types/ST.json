@@ -1,7 +1,7 @@
 {
   "id": "ST",
   "name": "strategy and tactics node",
-  "system": "problem",
+  "system": "direction",
   "states": [
     "proposed",
     "defined",

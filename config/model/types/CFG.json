@@ -1,7 +1,7 @@
 {
   "id": "CFG",
   "name": "configuration item",
-  "system": "configuration",
+  "system": "architecture",
   "states": [
     "proposed",
     "active",

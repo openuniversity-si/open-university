@@ -115,7 +115,7 @@ class ProblemSpace(unittest.TestCase):
 
 
     def rate(self, found):
-        return model.rate_system(model.metamodel(self.root), found, model.incoming(found), set(), 'problem')
+        return model.rate_system(model.metamodel(self.root), found, model.incoming(found), set(), 'direction')
 
     def test_a_complete_problem_space_has_no_error_and_every_object_conforms(self):
         found = self.found()
@@ -129,9 +129,10 @@ class ProblemSpace(unittest.TestCase):
         for ident in problem_ids:
             self.assertTrue(self.conforms(found, ident), ident)
         # Default fixture injects NC-goal as not-met (an operational weakness): catalog conforms, operational stays open.
+        mine = [item for item in found.values() if item['type'] in kinds | {'INT', 'NEED'}]  # the direction system (D-367)
         with_weakness = self.rate(found)
         self.assertEqual((with_weakness['conformant'], with_weakness['nonconformant'], with_weakness['catalog_level']),
-                         (len(problem_ids), [], 'F'))
+                         (len(mine), [], 'F'))
         self.assertEqual((with_weakness['level'], with_weakness['weakness_ids'], with_weakness['operational_ready'],
                           with_weakness['closed']), ('L', ['NC-goal'], False, False))
         self.assertIn('below F', model.system_line(with_weakness))
@@ -143,7 +144,7 @@ class ProblemSpace(unittest.TestCase):
         for ident in problem_ids:
             self.assertTrue(self.conforms(complete, ident), ident)
         rated = self.rate(complete)
-        self.assertEqual((rated['conformant'], rated['nonconformant'], rated['closed']), (len(problem_ids), [], True))
+        self.assertEqual((rated['conformant'], rated['nonconformant'], rated['closed']), (len(mine), [], True))
         self.assertEqual((rated['level'], rated['weakness_ids'], rated['operational_ready']), ('F', [], True))
         self.assertIn('closed', model.system_line(rated))
         self.assertEqual(problem_space.gaps(found)['NC-goal']['baseline'], 0)

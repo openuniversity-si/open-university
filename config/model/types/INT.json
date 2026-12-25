@@ -1,7 +1,7 @@
 {
   "id": "INT",
   "name": "intention or goal",
-  "system": "intent",
+  "system": "direction",
   "states": [
     "proposed",
     "validated",

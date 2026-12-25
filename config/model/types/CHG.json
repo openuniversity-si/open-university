@@ -1,7 +1,7 @@
 {
   "id": "CHG",
   "name": "change",
-  "system": "construction",
+  "system": "delivery",
   "states": [
     "draft",
     "ready",

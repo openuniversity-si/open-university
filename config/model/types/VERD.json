@@ -1,7 +1,7 @@
 {
   "id": "VERD",
   "name": "verdict",
-  "system": "verification",
+  "system": "evidence",
   "states": [
     "pass",
     "fail",

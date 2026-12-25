@@ -1,7 +1,7 @@
 {
   "id": "DEP",
   "name": "third-party component",
-  "system": "supply",
+  "system": "security",
   "states": [
     "in-use",
     "unpinned",

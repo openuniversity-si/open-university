@@ -1,7 +1,7 @@
 {
   "id": "NEED",
   "name": "stakeholder need",
-  "system": "intent",
+  "system": "direction",
   "states": [
     "proposed",
     "validated",

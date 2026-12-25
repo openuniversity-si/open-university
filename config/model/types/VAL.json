@@ -1,7 +1,7 @@
 {
   "id": "VAL",
   "name": "validation",
-  "system": "validation",
+  "system": "evidence",
   "states": [
     "defined",
     "measuring",
