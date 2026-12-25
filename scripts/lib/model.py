@@ -3803,7 +3803,13 @@ def rate_system(meta, found, into, flagged, name, exempt=frozenset()):
                and covered(meta, item, into, found)}
     good = len(passing)
     share = good / len(mine) if mine else 0
-    catalog_level = rate(share, meta['scale'])
+    # D-367: the level is that of the worst object type, so a type of many sound objects (the components of a lockfile)
+    # never hides one with open objects (the risks and threat models beside them); `conformant` still counts them all
+    shares = {}
+    for item in mine:
+        shares.setdefault(item['type'], []).append(item['id'] in passing)
+    worst = min(shares, key=lambda kind: (sum(shares[kind]) / len(shares[kind]), kind)) if shares else None
+    catalog_level = rate(sum(shares[worst]) / len(shares[worst]) if worst else 0, meta['scale'])
     level = catalog_level
     weak_ids = sorted(item['id'] for item in mine if is_weakness(meta, item))
     weak = len(weak_ids)
@@ -3838,36 +3844,11 @@ def rate_system(meta, found, into, flagged, name, exempt=frozenset()):
             'closed': bool(mine) and not open_ids and not weak and not unread}
 
 
-def assessment(name, rated, sha):
-    """The conformance assessment (ASSESS) of one system on a sha, calculated from its rating: it rests on evidence
-    when at least one of the system's objects is judged by a rule (ISO/IEC 33020 N: little or no evidence otherwise),
-    and `ready` says whether the assessed system is operationally closed (both catalog-complete and free of significant
-    operational weaknesses)."""
-    body = {'system': name, 'sha': sha, 'level': rated['level'],
-            'catalog_level': rated.get('catalog_level', rated['level']), 'share': rated['share'],
-            'objects': rated['objects'], 'weaknesses': rated.get('weaknesses', 0),
-            'evidence': rated['objects'] - rated['not_judged'] > 0, 'ready': bool(rated.get('closed', False))}
-    item = _obj(f'ASSESS-{name}', 'ASSESS', 'calculated', 'scripts/model measure', json.dumps(body, sort_keys=True))
-    item['body'] = body
-    return item
-
-
 def assess_systems(meta, found, into, flagged, root, today=None):
-    """{system: rating} and the found objects with one assessment per system on HEAD. The systems that manage the
-    assessment type (conformance) are rated after the others are assessed, and their own assessment last, so the
-    conformance system's level is the share of systems assessed on evidence."""
-    sha = _git(root, 'rev-parse', 'HEAD').strip()
-    assessors = {meta['types']['ASSESS']['system']} if 'ASSESS' in meta['types'] else set()
+    """{system: rating}: the conformance of each system on HEAD, a result of the measure and not an object of the model
+    (D-367): an object per system rated the ratings again, and could close only after every other system had."""
     exempt = exempted_ids(found, today or utc_today())
-    systems = {name: rate_system(meta, found, into, flagged, name, exempt) for name in sorted(meta['systems'])}
-    found = {**found, **{f'ASSESS-{name}': assessment(name, systems[name], sha) for name in systems
-                         if name not in assessors}}
-    for name in sorted(assessors):
-        systems[name] = rate_system(meta, found, into, flagged, name, exempt)
-        found[f'ASSESS-{name}'] = assessment(name, systems[name], sha)
-    for name in sorted(assessors):
-        systems[name] = rate_system(meta, found, into, flagged, name, exempt)
-    return systems, found
+    return {name: rate_system(meta, found, into, flagged, name, exempt) for name in sorted(meta['systems'])}
 
 
 def verification_measure(found, root=None):
@@ -3908,7 +3889,7 @@ def measure(root=ROOT, meta=None, found=None, today=None):
     into = incoming(found)
     requirements = [item for item in found.values() if item['type'] == 'REQ' and is_active(meta, item)]
     verified = sum(1 for item in requirements if chain_verified(item, into, found))
-    systems, found = assess_systems(meta, found, into, flagged, root, today)
+    systems = assess_systems(meta, found, into, flagged, root, today)
     sources = inventory(meta, found, root)
     stock_types = {}
     for item in sources.values():

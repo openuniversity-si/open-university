@@ -1,7 +1,7 @@
 {
   "id": "ADV",
   "name": "advisory",
-  "system": "supply",
+  "system": "security",
   "states": [
     "affecting",
     "exempted"

@@ -1,7 +1,7 @@
 {
   "id": "REQUEST",
   "name": "data subject request",
-  "system": "operation",
+  "system": "delivery",
   "states": [
     "open",
     "overdue",

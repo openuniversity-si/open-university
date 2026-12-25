@@ -1,7 +1,7 @@
 {
   "id": "D",
   "name": "decision",
-  "system": "decisions",
+  "system": "architecture",
   "states": [
     "proposed",
     "accepted",

@@ -1,7 +1,7 @@
 {
   "id": "TAIL",
   "name": "tailoring exemption",
-  "system": "standard-management",
+  "system": "standard",
   "states": [
     "active",
     "expired",

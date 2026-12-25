@@ -1,7 +1,7 @@
 {
   "id": "INJ",
   "name": "injection",
-  "system": "problem",
+  "system": "direction",
   "states": [
     "candidate",
     "chosen",

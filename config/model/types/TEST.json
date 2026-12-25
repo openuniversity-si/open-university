@@ -1,7 +1,7 @@
 {
   "id": "TEST",
   "name": "test",
-  "system": "verification",
+  "system": "evidence",
   "states": [
     "proposed",
     "active",

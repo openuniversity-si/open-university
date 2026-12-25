@@ -1,7 +1,7 @@
 {
   "id": "NC",
   "name": "necessary condition",
-  "system": "problem",
+  "system": "direction",
   "states": [
     "defined",
     "measuring",

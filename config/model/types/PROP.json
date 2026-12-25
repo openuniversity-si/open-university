@@ -1,7 +1,7 @@
 {
   "id": "PROP",
   "name": "proposal to change the standard",
-  "system": "standard-management",
+  "system": "standard",
   "states": [
     "open",
     "warning",

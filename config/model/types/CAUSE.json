@@ -1,7 +1,7 @@
 {
   "id": "CAUSE",
   "name": "cause",
-  "system": "problem",
+  "system": "direction",
   "states": [
     "stated"
   ],

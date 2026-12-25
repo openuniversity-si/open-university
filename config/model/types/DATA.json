@@ -1,7 +1,7 @@
 {
   "id": "DATA",
   "name": "data store",
-  "system": "operation",
+  "system": "delivery",
   "states": [
     "protected",
     "regenerable",

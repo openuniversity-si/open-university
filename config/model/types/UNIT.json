@@ -1,7 +1,7 @@
 {
   "id": "UNIT",
   "name": "unit",
-  "system": "construction",
+  "system": "delivery",
   "states": [
     "proposed",
     "active",

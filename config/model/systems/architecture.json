@@ -1,14 +1,23 @@
 {
   "id": "architecture",
-  "name": "Architecture",
+  "name": "Architecture and decisions",
   "group": "engineering",
   "processes": [
     "15288/12207 architecture definition",
     "15288/12207 design definition",
     "SWEBOK 2 Software Architecture",
-    "SWEBOK 3 Software Design"
+    "SWEBOK 3 Software Design",
+    "15288/12207 decision management",
+    "15288/12207 configuration management",
+    "15288/12207 information management",
+    "15288/12207 disposal",
+    "SWEBOK 8 Software Configuration Management",
+    "15288/12207 knowledge management",
+    "15288/12207 risk management",
+    "15288/12207 human resource management (agent instructions)",
+    "SWEBOK 14 Software Engineering Professional Practice"
   ],
   "owner": "administration",
-  "measure": "Reflexion conformance: convergences over convergences, divergences and absences between the declared and the extracted dependency graph.",
-  "description": "Systems, capabilities, components, contracts and ports, the views generated from them, and the functions that check them."
+  "measure": "Reflexion conformance (convergences over convergences, divergences and absences), and the share of accepted decisions with a green proof.",
+  "description": "The elements, their contracts and the configuration that parameterizes them, the decisions that shaped them and the premises they rest on."
 }

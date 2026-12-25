@@ -1,0 +1,16 @@
+{
+  "id": "evidence",
+  "name": "Evidence",
+  "group": "engineering",
+  "processes": [
+    "15288/12207 verification",
+    "SWEBOK 5 Software Testing",
+    "15288/12207 validation",
+    "15288/12207 measurement",
+    "15288/12207 system analysis",
+    "SWEBOK 15 Software Engineering Economics"
+  ],
+  "owner": "capacity",
+  "measure": "Share of requirements with a passing verdict or a validation met, tests with a pass verdict on HEAD, and measures whose data is not older than its limit.",
+  "description": "Every proof: the tests and their verdicts, the validations and their windows, and the measures they read."
+}

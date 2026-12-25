@@ -137,7 +137,7 @@ class TinyModel(unittest.TestCase):
         result = model.measure(self.root, self.meta(), found)
         self.assertEqual((result['chain']['verified'], result['chain']['share']), (1, 1))
 
-    def test_an_inactive_requirement_leaves_the_chain_and_a_system_rates_its_conformant_share(self):
+    def test_an_inactive_requirement_leaves_the_chain_and_a_system_rates_its_worst_type(self):
         found = self.objects({'id': 'REQ-1', 'type': 'REQ', 'state': 'obsolete'},
                              {'id': 'UNIT:a', 'type': 'UNIT'},
                              {'id': 'TEST:a', 'type': 'TEST', 'links': [{'type': 'verifies', 'target': 'REQ-1'}]})
@@ -145,7 +145,8 @@ class TinyModel(unittest.TestCase):
         self.assertEqual(result['chain']['active_requirements'], 0)
         build = result['systems']['build']
         self.assertEqual((build['objects'], build['conformant']), (len(['UNIT', 'TEST']), 1))
-        self.assertEqual(build['level'], 'P')
+        self.assertEqual(build['share'], 1 / len(['UNIT', 'TEST']))
+        self.assertEqual(build['level'], 'N')  # D-367: the level of its worst type, the unit that realizes nothing
         self.assertEqual(result['systems']['reqs']['level'], 'N')
 
     def test_an_object_no_rule_judges_is_known_not_judged_and_never_conformant(self):
@@ -188,7 +189,13 @@ class TinyModel(unittest.TestCase):
                            {'id': 'CHG-1', 'type': 'CHG', 'state': 'merged', 'links': []},
                            {'id': 'VERD-1', 'type': 'VERD', 'state': 'read', 'fingerprint': None})
         rated = model.rate_system(self.meta(), one, model.incoming(one), set(), 'build')
-        self.assertEqual((rated['level'], rated['nonconformant'], rated['closed']), ('L', ['CHG-1'], False))
+        self.assertEqual((rated['level'], rated['nonconformant'], rated['closed']), ('N', ['CHG-1'], False))
+        # D-367: many sound objects of one type never hide the open ones of another
+        crowd = {**one, **self.objects(*({'id': f'UNIT:{n}', 'type': 'UNIT', 'links': [{'type': 'realizes', 'target': 'ARC-1'}]}
+                                         for n in range(len(one) ** len(one))))}
+        diluted = model.rate_system(self.meta(), crowd, model.incoming(crowd), set(), 'build')
+        self.assertGreater(diluted['share'], rated['share'])
+        self.assertEqual((diluted['level'], diluted['nonconformant']), ('N', ['CHG-1']))
         rated = model.rate_system(self.meta(), one, model.incoming(one), set(), 'build', {'CHG-1'})
         self.assertEqual((rated['nonconformant'], rated['exempted'], rated['closed']), ([], ['CHG-1'], True),
                          'an object an exemption in force covers does not keep the system open')
@@ -1530,9 +1537,12 @@ class Supply(unittest.TestCase):
         write(self.root, 'config/supply/advisories.json', {'advisories': [
             {'id': 'ADV-ghsa-aaaa', 'package': 'pkg-a', 'versions': ['1.0.0'], 'severity': 'low', 'patched': '>=2.0.0'}]})
 
+    def accept(self):
+        write(self.root, 'docs/domain/decisions/D-9.md', '---\nnumber: D-9\ntime: 1/1 00:00 BRT\npremises: none\nauthority: owner\n---\n**x**\n')
+
     def measure(self):
-        readers = (model.read_suppliers, model.read_dependencies, model.read_advisories)
-        return model.measure(self.root, model.metamodel(self.root), model.objects(self.root, readers))['systems']['supply']
+        readers = (model.read_suppliers, model.read_dependencies, model.read_advisories, model.read_decisions)
+        return model.measure(self.root, model.metamodel(self.root), model.objects(self.root, readers))['systems']['security']
 
     def test_an_advisory_affecting_a_component_in_use_keeps_both_unconformant_and_the_system_below_f(self):
         found = model.objects(self.root, (model.read_suppliers, model.read_dependencies, model.read_advisories))
@@ -1541,14 +1551,15 @@ class Supply(unittest.TestCase):
             self.assertFalse(model.covered(meta, found[id], into, found), id)
         supply = self.measure()
         self.assertEqual(model.rate(supply['share'], meta['scale']), 'F', 'the share alone would rate it F')
-        self.assertEqual((supply['weaknesses'], supply['level']), (1, 'L'))
+        self.assertEqual((supply['weaknesses'], supply['level']), (1, 'N'))
         write(self.root, 'config/supply/exemptions/ADV-ghsa-aaaa.json', {'reason': 'r', 'deadline': '2099-01-01'})
-        self.assertEqual(self.measure()['level'], 'L', 'D-336: an exemption no decision accepts leaves the advisory affecting')
+        self.assertEqual(self.measure()['level'], 'N', 'D-336: an exemption no decision accepts leaves the advisory affecting')
+        self.accept()
         write(self.root, 'config/supply/exemptions/ADV-ghsa-aaaa.json', {'reason': 'r', 'deadline': '2099-01-01', 'authorized_by': 'D-9'})
         supply = self.measure()
         self.assertEqual((supply['weaknesses'], supply['level']), (0, 'F'))
         write(self.root, 'config/supply/exemptions/ADV-ghsa-aaaa.json', {'reason': 'r', 'deadline': '2000-01-01', 'authorized_by': 'D-9'})
-        self.assertEqual(self.measure()['level'], 'L', 'an exemption past its deadline is not in force')
+        self.assertEqual(self.measure()['level'], 'N', 'an exemption past its deadline is not in force')
 
 
 class KnowledgeAndConfiguration(unittest.TestCase):
@@ -2112,7 +2123,6 @@ class RealRepository(unittest.TestCase):
         self.assertEqual(found['P-59']['state'], 'to-validate')
         result = model.measure(ROOT, found=found)
         self.assertFalse(result['systems']['security']['closed'])
-        self.assertFalse(result['systems']['knowledge']['closed'])
         for ident in open_targets:
             self.assertIn(ident, result['systems']['security']['nonconformant'])
         self.assertEqual(result['standard_management']['exemptions'], 0)
@@ -2122,15 +2132,17 @@ class RealRepository(unittest.TestCase):
             self.assertNotIn(tail_id, text)
 
     def test_the_systems_split_into_a_management_and_an_engineering_group_reported_apart(self):
-        # D-330: management holds intent, work, decisions and measurement; every other system is engineering
+        # D-330, D-367: management holds the direction; the six systems that build and prove are engineering
         meta = model.metamodel(ROOT)
         self.assertEqual(meta['errors'], [])
         groups = {name: system.get('group') for name, system in meta['systems'].items()}
         self.assertEqual([name for name, group in groups.items() if group not in model.GROUPS], [])
         self.assertEqual(sorted(name for name, group in groups.items() if group == 'management'),
-                         ['decisions', 'intent', 'measurement', 'problem', 'work'])
+                         ['direction'])
         self.assertEqual(sorted(name for name, group in groups.items() if group == 'engineering'),
-                         sorted(set(groups) - {'decisions', 'intent', 'measurement', 'problem', 'work'}))
+                         sorted(set(groups) - {'direction'}))
+        self.assertEqual(sorted(groups), ['architecture', 'delivery', 'direction', 'evidence', 'requirements', 'security',
+                                          'standard'])  # D-367: seven
         result = model.measure(ROOT, meta=meta)
         self.assertEqual(list(result['groups']), ['management', 'engineering'])
         self.assertEqual({group: sorted(item['systems']) for group, item in result['groups'].items()},
@@ -2141,7 +2153,7 @@ class RealRepository(unittest.TestCase):
         heading = {line.strip().split(' ', 1)[0]: at for at, line in enumerate(text) if line.startswith('  ')
                    and not line.startswith('    ') and line.strip().split(' ', 1)[0] in model.GROUPS}
         self.assertLess(heading['management'], heading['engineering'])
-        self.assertIn('    intent: ', '\n'.join(text[heading['management']:heading['engineering']]))
+        self.assertIn('    direction: ', '\n'.join(text[heading['management']:heading['engineering']]))
         self.assertIn('    standard: ', '\n'.join(text[heading['engineering']:]))
 
     def test_the_rules_whose_tooling_d314_stopped_are_dormant_and_the_ones_tower_gate_runs_are_not(self):
@@ -2173,13 +2185,11 @@ class RealRepository(unittest.TestCase):
     def test_system_metadata_uses_english_names_unique_acquisition_owner_and_current_intent_model(self):
         meta = model.metamodel(ROOT)
         systems = meta['systems']
-        self.assertEqual(systems['security']['name'], 'Security')
-        self.assertEqual(systems['supply']['name'], 'Supply')
-        self.assertNotIn('15288/12207 acquisition', systems['configuration']['processes'])
-        self.assertIn('15288/12207 acquisition', systems['supply']['processes'])
-        self.assertIn('D-348', systems['intent']['description'])
-        self.assertNotIn('D-347', systems['intent']['measure'])
-        self.assertNotIn('objective', systems['intent']['measure'].lower())
+        self.assertEqual(systems['security']['name'], 'Security and supply')
+        owners = [name for name, system in systems.items() for process in system['processes'] if process == '15288/12207 acquisition']
+        self.assertEqual(owners, ['security'])  # one system answers for a process
+        processes = [process for system in systems.values() for process in system['processes']]
+        self.assertEqual(len(processes), len(set(processes)))
 
     def test_every_refusal_and_gate_stage_of_this_checkout_has_a_rule(self):
         warnings = model.rule_findings(model.objects(ROOT), ROOT)
@@ -2593,27 +2603,19 @@ class SupportSystems(unittest.TestCase):
         self.assertEqual((counted['programs'], counted['archived_programs']), (len(['live', 'bad']), len(['old'])))
         self.assertEqual((counted['items'], counted['archived_items']), (len(['F1a', 'B1a']), len(['A1', 'A2'])))
 
-    def test_an_assessment_rests_on_evidence_only_when_a_rule_judges_an_object_of_its_system(self):
-        rated = {'level': 'N', 'share': 0, 'objects': 3, 'not_judged': 3}
-        empty = model.assessment('s', rated, 'abc')
-        self.assertEqual((empty['id'], empty['state'], empty['body']['evidence']), ('ASSESS-s', 'calculated', False))
-        self.assertFalse(self.conformant(empty, {empty['id']: empty}))
-        judged = model.assessment('s', {**rated, 'not_judged': 1}, 'abc')
-        self.assertTrue(self.conformant(judged, {judged['id']: judged}))
-
-    def test_the_tree_reads_the_three_systems_and_assesses_every_system_on_head(self):
+    def test_the_tree_reads_the_measures_and_the_work_and_rates_every_system_on_head(self):
         found = model.measure(ROOT)
         systems = found['systems']
-        for name in ('measurement', 'work', 'conformance'):
+        for name in ('evidence', 'delivery'):
             self.assertGreater(systems[name]['objects'], 0, name)
             self.assertEqual(systems[name]['not_judged'], 0, name)
-        self.assertEqual(systems['conformance']['objects'], len(systems))
+        self.assertFalse([name for name in model.objects(ROOT) if name.startswith('ASSESS-')])  # a result, not an object
         self.assertEqual(found['measurement']['unread'], 0)  # the active SLOs read their GitHub snapshot (runs.SLO_FILE)
         slo_props = json.loads((ROOT / model.SLO_REGISTRY).read_text())['properties']
         active_slos = [name for name, _ in model.SLO_MEASURES if not slo_props.get(name, {}).get('deprecated')]
         self.assertEqual(len(found['measurement']['slos']), len(active_slos))
         self.assertNotIn('MEAS-gate-tier1-p95-s', found['measurement']['slos'])
-        self.assertNotIn('MEAS-gate-tier1-p95-s', found['systems']['measurement']['weakness_ids'])
+        self.assertNotIn('MEAS-gate-tier1-p95-s', found['systems']['evidence']['weakness_ids'])
         self.assertEqual(model.objects(ROOT)['MEAS-gate-tier1-p95-s']['state'], 'retired')
         self.assertGreater(found['measurement']['fresh'], 0)
         self.assertIn('slo', found['measurement']['snapshot_lag'])
@@ -2626,6 +2628,7 @@ class SupportSystems(unittest.TestCase):
         # and unclosed assessments block F and closed: true
         meta = model.metamodel(ROOT)
         found = {
+            'VERD-1': {'id': 'VERD-1', 'type': 'VERD', 'state': 'read', 'fingerprint': None, 'links': []},  # verdicts are read
             'VAL-ok': {'id': 'VAL-ok', 'type': 'VAL', 'state': 'met', 'fingerprint': 'f', 'links': []},
             'VAL-miss': {'id': 'VAL-miss', 'type': 'VAL', 'state': 'not-met', 'fingerprint': 'f', 'links': []},
             'NC-miss': {'id': 'NC-miss', 'type': 'NC', 'state': 'not-met', 'fingerprint': 'f',
@@ -2639,8 +2642,7 @@ class SupportSystems(unittest.TestCase):
                            'links': []},
         }
         into = model.incoming(found)
-        for name, expected in (('validation', ['VAL-miss']), ('problem', ['NC-miss']),
-                               ('measurement', ['MEAS-cheap', 'MEAS-slo'])):
+        for name, expected in (('evidence', ['MEAS-cheap', 'MEAS-slo', 'VAL-miss']), ('direction', ['NC-miss'])):
             rated = model.rate_system(meta, found, into, set(), name)
             self.assertEqual((rated['catalog_level'], rated['level'], rated['operational_ready'], rated['closed']),
                              ('F', 'L', False, False), name)
@@ -2650,23 +2652,15 @@ class SupportSystems(unittest.TestCase):
         found['VAL-miss']['state'] = 'met'
         found['MEAS-slo']['body']['breached'] = False
         found['MEAS-cheap']['body']['met'] = True
-        for name in ('validation', 'measurement'):
+        for name in ('evidence',):
             rated = model.rate_system(meta, found, into, set(), name)
             self.assertEqual((rated['level'], rated['operational_ready'], rated['closed'], rated['weakness_ids']),
                              ('F', True, True, []), name)
-        # ASSESS reflects readiness of assessed systems
-        open_assess = model.assessment('validation', {'level': 'L', 'catalog_level': 'F', 'share': 1, 'objects': 1,
-                                                      'not_judged': 0, 'weaknesses': 1, 'closed': False}, 'abc')
-        self.assertTrue(model.is_weakness(meta, open_assess))
-        self.assertTrue(model.covered(meta, open_assess, {}, {'ASSESS-validation': open_assess}))
-        closed_assess = model.assessment('validation', {'level': 'F', 'catalog_level': 'F', 'share': 1, 'objects': 1,
-                                                        'not_judged': 0, 'weaknesses': 0, 'closed': True}, 'abc')
-        self.assertFalse(model.is_weakness(meta, closed_assess))
 
     def test_cross_check_validates_weakness_states_and_weakness_when(self):
         shutil.copytree(ROOT / 'config/model', self.root / 'config/model')
         write(self.root, 'config/model/types/VAL.json', {
-            'id': 'VAL', 'name': 'val', 'system': 'validation', 'states': ['defined', 'met'],
+            'id': 'VAL', 'name': 'val', 'system': 'evidence', 'states': ['defined', 'met'],
             'weakness_states': ['ghost'], 'weakness_when': [{'state': ['gone']}, {}], 'description': 'd'})
         errors = model.metamodel(self.root)['errors']
         self.assertIn('type VAL: weakness_states ghost are not states of the type', errors)
@@ -2708,13 +2702,14 @@ class SupportSystems(unittest.TestCase):
     def test_this_checkouts_scoreboard_separates_catalog_from_operational_readiness(self):
         # Hermetic scoreboard check: inject operational weaknesses vs. clean operational states (independent of clock/live runs).
         full_meta = model.metamodel(ROOT)
-        scoped = ('intent', 'validation', 'measurement', 'problem', 'conformance')
+        scoped = ('direction', 'evidence')
         meta = {**full_meta, 'systems': {name: full_meta['systems'][name] for name in scoped}}
         base = {
             'INT-1': {'id': 'INT-1', 'type': 'INT', 'state': 'active', 'fingerprint': 'f', 'links': []},
             'VAL-ok': {'id': 'VAL-ok', 'type': 'VAL', 'state': 'met', 'fingerprint': 'f', 'links': []},
             'NC-ok': {'id': 'NC-ok', 'type': 'NC', 'state': 'met', 'fingerprint': 'f',
                       'body': {'untracked': False}, 'links': [{'type': 'necessary-for', 'target': 'INT-1'}]},
+            'VERD-1': {'id': 'VERD-1', 'type': 'VERD', 'state': 'read', 'fingerprint': None, 'links': []},  # verdicts are read
             'MEAS-slo': {'id': 'MEAS-slo', 'type': 'MEAS', 'state': 'active', 'fingerprint': 'f',
                          'body': {'need': 'n', 'consumer': 'c', 'criterion': 'max 0', 'fresh': True, 'breached': False},
                          'links': []},
@@ -2723,8 +2718,8 @@ class SupportSystems(unittest.TestCase):
                                     'met': True, 'reviewed': True},
                            'links': []},
         }
-        healthy, _ = model.assess_systems(meta, base, model.incoming(base), set(), self.root, today='2026-11-22')
-        for name in ('validation', 'measurement', 'problem', 'conformance'):
+        healthy = model.assess_systems(meta, base, model.incoming(base), set(), self.root, today='2026-11-22')
+        for name in scoped:
             self.assertEqual((healthy[name]['catalog_level'], healthy[name]['level'],
                               healthy[name]['operational_ready'], healthy[name]['closed']), ('F', 'F', True, True), name)
         weak_found = copy.deepcopy(base)
@@ -2732,14 +2727,13 @@ class SupportSystems(unittest.TestCase):
         weak_found['NC-ok']['state'] = 'not-met'
         weak_found['MEAS-slo']['body']['breached'] = True
         weak_found['MEAS-cheap']['body']['reviewed'] = False
-        degraded, assessed = model.assess_systems(meta, weak_found, model.incoming(weak_found), set(), self.root,
+        degraded = model.assess_systems(meta, weak_found, model.incoming(weak_found), set(), self.root,
                                                   today='2026-11-22')
-        for name in ('validation', 'measurement', 'problem', 'conformance'):
+        for name in scoped:
             self.assertEqual((degraded[name]['catalog_level'], degraded[name]['level'],
                               degraded[name]['operational_ready'], degraded[name]['closed']),
                              ('F', 'L', False, False), name)
             self.assertGreater(degraded[name]['weaknesses'], 0, name)
-        self.assertFalse(assessed['ASSESS-validation']['body']['ready'])
 
         # Structural scoreboard invariants on this checkout, valid regardless of clock or live snapshot freshness.
         found = model.measure(ROOT)
@@ -2848,7 +2842,7 @@ class SupportSystems(unittest.TestCase):
                 }
                 model.derive_flakes(found, root)
                 into = model.incoming(found)
-                rated = model.rate_system(meta, found, into, set(), 'verification')
+                rated = model.rate_system(meta, found, into, set(), 'evidence')
                 counted = model.verification_measure(found)
                 errors, _ = model.check(meta, found)
                 return found, rated, counted, errors

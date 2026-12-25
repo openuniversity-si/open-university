@@ -1,7 +1,7 @@
 {
   "id": "P",
   "name": "premise or risk",
-  "system": "knowledge",
+  "system": "architecture",
   "states": [
     "inferred",
     "to-validate",

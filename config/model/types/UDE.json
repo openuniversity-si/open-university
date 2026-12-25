@@ -1,7 +1,7 @@
 {
   "id": "UDE",
   "name": "undesirable effect",
-  "system": "problem",
+  "system": "direction",
   "states": [
     "observed",
     "gone",

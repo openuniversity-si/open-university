@@ -1,7 +1,7 @@
 {
   "id": "MEAS",
   "name": "measure",
-  "system": "measurement",
+  "system": "evidence",
   "states": [
     "proposed",
     "active",

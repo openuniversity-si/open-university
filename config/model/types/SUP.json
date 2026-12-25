@@ -1,7 +1,7 @@
 {
   "id": "SUP",
   "name": "supplier",
-  "system": "supply",
+  "system": "security",
   "states": [
     "active",
     "retired"

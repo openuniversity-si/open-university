@@ -1,13 +1,15 @@
 {
   "id": "security",
-  "name": "Security",
+  "name": "Security and supply",
   "group": "engineering",
   "processes": [
     "ISO/IEC 27001 information security risk assessment and treatment",
     "Microsoft SDL threat modeling and security response",
-    "NIST SP 800-218 (SSDF)"
+    "NIST SP 800-218 (SSDF)",
+    "15288/12207 acquisition",
+    "15288/12207 supply"
   ],
   "owner": "Daniel",
-  "measure": "The security posture: risks assessed but untreated, architecture elements without a threat model or with a suspect one, vulnerabilities past their deadline, applicable controls with a gap or only partial, high advisories affecting (Supply) and credentials past rotation.",
-  "description": "Security risks with their treatment, threat models of the architecture, vulnerabilities of the repository's own code and the controls of a reference catalog with their applicability (D-321)."
+  "measure": "The security posture: untreated risks, elements without a current threat model, vulnerabilities and advisories past their deadline, applicable controls not implemented, and components whose origin is not pinned.",
+  "description": "Risks, threat models, vulnerabilities and controls, and the third-party components, their advisories and their suppliers."
 }

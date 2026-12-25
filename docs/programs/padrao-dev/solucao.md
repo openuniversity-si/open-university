@@ -83,6 +83,11 @@ em vez de ler documentos) e `measure` (a métrica principal, a medida e a confor
 gerado).
 
 ## Os sistemas
+**Desde a [D-367](../../domain/decisions/D-367.md) (25/12) são sete:** Direção (intenção e problema), Requisitos, Arquitetura
+e decisões (com configuração e premissas), Construção e entrega (com trabalho e operação), Evidência (verificação, validação
+e medição), Padrão (com a sua gestão e as lições) e Segurança e fornecimento. A conformidade é o que `scripts/model measure`
+relata, não um sistema. O texto e a tabela abaixo são os de 17/11, com dezessete.
+
 Dezessete sistemas (eram quinze até 17/11: o Fornecimento entrou pela D-320 e a Segurança pela D-321, ambos na
 [F7](phases/F7.md)): os 30 processos da 15288 e da 12207 agrupados pelo objeto que gerem, e os objetos de cada
 dimensão listados a partir da prática de referência dela antes de procurá-los no modelo (D-321) (a [pesquisa](pesquisa.md), §10),
