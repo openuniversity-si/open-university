@@ -11,7 +11,8 @@
     "config/requirements/**",
     "config/security/**",
     "config/standard/**",
-    "config/supply/**",
+    "config/supply/advisories.json",
+    "config/supply/suppliers/**",
     "config/validation/**",
     "contracts/model/*.json",
     "scripts/lib/model.py",
@@ -59,6 +60,9 @@
     "scripts/tests/test_trust_metrics.py",
     "scripts/tests/covers/trust-metrics.json",
     "scripts/tests/fixtures/trust-metrics.json"
+  ],
+  "shared": [
+    "config/supply/advisories.json"
   ],
   "requires": {
     "engine-config": "^1",
