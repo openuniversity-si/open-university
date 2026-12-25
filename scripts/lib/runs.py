@@ -14,18 +14,18 @@ run-durations measure of scripts/model. The gate runs with no network, so it rea
 runs GitHub keeps on each commit (GET /repos/{repo}/commits/{sha}/check-runs, through the gate's github adapter
 verify_commit.gh_json) for main's last merges: the merge queue's commit (merge_group) and the pull request's head
 (pull_request). A run lasts from the first start of any of its jobs (its parts) to the end of its final check.
-`scripts/model measure` refreshes a snapshot older than a day, so it is renewed where it is read, with no hand; the
+`scripts/model measure --refresh` renews a snapshot older than a day (a plain `measure` reads and writes nothing); the
 renewed file travels with the session's next PR. Offline (no `gh`, TOWER_OFFLINE set, the API refusing) the recorded
 snapshot stays, and the measure judges it by its age as before.
 
 `refresh-slo` reads the four SLOs of config/registry/slo.json from GitHub the same way (slo_fetch), not from the
 Origin-era forge event log: merge times of the newest merged pull requests, the merge queue's wait in their timelines,
 and the tower/gate check runs of the commits they pushed. scripts/model folds them with slo.evaluate_series and renews
-the snapshot where it measures, when a day old.
+the snapshot under `measure --refresh`, when a day old.
 
 `refresh-verdicts` reads the full-suite check run (.github/workflows/full-suite.yml: every script test, on each merge
 into main) of main's last merges the same way: its conclusion on each merge commit. scripts/model reads a test's pass
-state on HEAD from it (model.derive_verdicts) and renews it where it measures, when a day old.
+state on HEAD from it (model.derive_verdicts) and renews it under `measure --refresh`, when a day old.
 """
 import argparse
 from datetime import datetime, timezone

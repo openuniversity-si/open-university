@@ -1,12 +1,15 @@
 """scripts/model (PADRAO-DEV F1a): the metamodel as data, the objects of the systems that exist, the check, the chain,
 the inventory and the conformance. Hermetic: no network; the error cases run on a temporary checkout."""
 # Verifies: REQ-chain-verified
+import contextlib
+import io
 import json
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / 'scripts' / 'lib'))
@@ -2468,7 +2471,7 @@ class SupportSystems(unittest.TestCase):
         self.assertEqual(found['MEAS-run-durations-deploy']['body']['scale'], 'derived')
         found['VAL-a'] = {'id': 'VAL-a', 'type': 'VAL', 'state': 'met', 'links': [], 'fingerprint': 'f'}
         found['VAL-b'] = {'id': 'VAL-b', 'type': 'VAL', 'state': 'defined', 'links': [], 'fingerprint': 'f'}
-        model.derive_measures(found)
+        model.derive_measures(found, self.root)
         self.assertEqual(found['VAL-a']['links'], [{'type': 'measured-by', 'target': 'MEAS-run-durations-deploy'}])
         judged = {id: self.conformant(item, found) for id, item in found.items()
                   if item['type'] == 'MEAS' and model.is_active(self.meta, item)}
@@ -2607,6 +2610,38 @@ class SupportSystems(unittest.TestCase):
         self.assertIn('type VAL: weakness_states ghost are not states of the type', errors)
         self.assertIn('type VAL: a weakness_when condition names no field', errors)
         self.assertIn('type VAL: weakness_when state gone are not states of the type', errors)
+
+    def test_a_measure_whose_recorded_data_is_past_its_age_is_not_fresh_and_says_its_day(self):
+        measure = json.loads((ROOT / 'config/problem/NC-deploy-1s.json').read_text())['measure']  # max_age_days: a week
+        write(self.root, f'config/validation/runs/{measure["workflow"]}.json', {
+            'workflow': measure['workflow'], 'source': 's', 'at': '2026-12-20T00:00:00Z',
+            'runs': [{'id': 1, 'event': 'swap', 'conclusion': 'success', 'started': '2026-11-18T02:00:00Z', 'seconds': 1}]})
+        self.assertEqual(model.source_day(measure, self.root), '2026-11-18')  # the newest run, not the day it was read
+        self.assertIsNone(model.aged(measure, self.root, '2026-11-25'))
+        self.assertEqual(model.aged(measure, self.root, '2026-11-26'), '2026-11-18')
+        self.assertIsNone(model.aged({'kind': 'code-scan', 'paths': []}, self.root, '2026-11-26'))  # computed when asked
+        for today, fresh in (('2026-11-25', True), ('2026-12-25', False)):
+            found = {'VAL-a': {'id': 'VAL-a', 'type': 'VAL', 'state': 'measuring', 'links': [], 'body': {'measure': measure}},
+                     'MEAS-a': {'id': 'MEAS-a', 'type': 'MEAS', 'state': 'active', 'links': [],
+                                'body': {'validation': 'VAL-a', 'fresh': False}}}
+            model.derive_measures(found, self.root, today)
+            self.assertEqual((found['MEAS-a']['body']['fresh'], found['MEAS-a']['body'].get('stale_since')),
+                             (fresh, None if fresh else '2026-11-18'), today)
+        counted = model.measures_measure(found)
+        self.assertEqual((counted['fresh'], counted['stale']), (0, {'MEAS-a': '2026-11-18'}))
+
+    def test_measure_renews_the_tracked_snapshots_only_when_asked(self):
+        import runs
+        for argv, asked in ((['model', 'measure'], 0), (['model', 'measure', '--refresh'], 1)):
+            with mock.patch.object(sys, 'argv', argv), mock.patch.object(model, 'full_history'), \
+                    mock.patch.object(model, 'objects', return_value={}), \
+                    mock.patch.object(model, 'measure', return_value={'errors': []}), \
+                    mock.patch.object(model, 'summary', return_value=''), \
+                    mock.patch.object(model, 'refresh_runs', return_value=[]) as durations, \
+                    mock.patch.object(runs, 'slo_refresh') as slo, mock.patch.object(runs, 'verdicts_refresh') as verdicts, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(model.main(), 0)
+            self.assertEqual([each.call_count for each in (durations, slo, verdicts)], [asked, asked, asked], argv)
 
     def test_this_checkouts_scoreboard_separates_catalog_from_operational_readiness(self):
         # Hermetic scoreboard check: inject operational weaknesses vs. clean operational states (independent of clock/live runs).

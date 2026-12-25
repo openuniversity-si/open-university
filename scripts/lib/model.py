@@ -29,8 +29,10 @@ contracts/model/. The objects are read from where each system keeps them; F1a re
                                    end), the requirement inventory, and each system's objects and calculated conformance,
                                    under a heading per group of systems (management, engineering: D-330), and the
                                    measurement system's share of sampled PRs with a clearly cheaper path (D-327);
-                                   it first rebuilds a day-old run-durations snapshot from GitHub's checks and the
-                                   SLOs' snapshot from GitHub's pull requests and check runs (scripts/runs)
+                                   it reads the recorded snapshots and writes nothing, and names the measures whose
+                                   data is older than their max_age_days
+  scripts/model measure --refresh  first renews the day-old snapshots under config/validation from GitHub (scripts/runs):
+                                   the run durations, the SLOs and the full-suite's verdicts; they are tracked files
 
 A requirement's chain is verified when an architecture element satisfies it, a unit realizes that element, a test
 verifies the requirement, and a validation validates it or the need it derives from; a link whose only validations not
@@ -1430,6 +1432,33 @@ def _merges(root):
     return [tuple(line.split(' ', 1)) for line in lines if ' ' in line]
 
 
+def source_day(measure, root):
+    """The day (YYYY-MM-DD) of the newest data in the recorded snapshot a measure with `max_age_days` reads: a run
+    snapshot's newest run, or its reading when that is older; a spend's day. None with no snapshot, or for a measure
+    computed where it is asked for."""
+    if measure['kind'] == 'run-durations':
+        import runs
+        recorded = runs.read(root, measure['workflow'])
+        if not recorded or not recorded['runs']:
+            return None
+        day_len = len('2026-01-01')
+        newest = max((run['started'][:day_len] for run in recorded['runs']
+                      if isinstance(run.get('started'), str) and len(run['started']) >= day_len), default='')
+        return min(recorded['at'][:day_len], newest) if newest else recorded['at'][:day_len]
+    if measure['kind'] in ('aws-spend', 'supplier-spend'):
+        import spend
+        recorded = spend.read(root) if measure['kind'] == 'aws-spend' else spend.read_supplier(root, measure['supplier'])
+        return recorded['day'] if recorded else None
+    return None
+
+
+def aged(measure, root, today):
+    """The day of a measure's recorded data when it is older than its `max_age_days`, else None."""
+    from datetime import date
+    day = source_day(measure, root) if 'max_age_days' in measure else None
+    return day if day and (date.fromisoformat(today) - date.fromisoformat(day)).days > measure['max_age_days'] else None
+
+
 def measured(body, found, root, today):
     """(value, enough) of one validation's measure; value None when there is no source or no data."""
     measure, window = body['measure'], body.get('window', {'kind': 'days', 'size': 1})
@@ -1475,12 +1504,7 @@ def measured(body, found, root, today):
         recorded = runs.read(root, measure['workflow'])
         if not recorded or not recorded['runs']:
             return None, False
-        day_len = len('2026-01-01')
-        at_day = recorded['at'][:day_len]
-        newest = max((run.get('started', '')[:day_len] for run in recorded['runs']
-                      if isinstance(run.get('started'), str) and len(run['started']) >= day_len), default='')
-        ref_day = min(at_day, newest) if newest else at_day
-        fresh = (date.fromisoformat(today) - date.fromisoformat(ref_day)).days <= measure['max_age_days']
+        fresh = (date.fromisoformat(today) - date.fromisoformat(source_day(measure, root))).days <= measure['max_age_days']
         values = [run['seconds'] for run in recorded['runs']]
         return runs.percentile(values, measure['percentile']), fresh and len(values) >= measure['min_runs']
     if measure['kind'] == 'aws-spend':
@@ -2646,13 +2670,17 @@ def read_measures(root):
     return found
 
 
-def derive_measures(found):
+def derive_measures(found, root, today=None):
     """After the validations are derived: each validation or NC is measured by its measure, which is fresh while it
-    holds a value (any state but defined). A VAL referencing a canonical NC (`nc`, D-354) shares that NC's measure."""
+    holds a value (any state but defined) whose recorded source is not older than the measure's max_age_days (aged; an
+    old one says its day in `stale_since`). A VAL referencing a canonical NC (`nc`, D-354) shares that NC's measure."""
     for item in found.values():
         validation = (item.get('body') or {}).get('validation') if item['type'] == 'MEAS' else None
         if validation in found:
-            item['body']['fresh'] = found[validation]['state'] != 'defined'
+            old = aged((found[validation].get('body') or {}).get('measure') or {}, root, today or utc_today())
+            item['body']['fresh'] = found[validation]['state'] != 'defined' and old is None
+            if old:
+                item['body']['stale_since'] = old
             found[validation]['links'].append({'type': 'measured-by', 'target': item['id']})
             for other in found.values():
                 if other['type'] == 'VAL' and (other.get('body') or {}).get('nc') == validation:
@@ -3212,7 +3240,7 @@ def objects(root=ROOT, readers=READERS):
     if read_controls in readers:
         derive_controls(found, root)
     if read_measures in readers:
-        derive_measures(found)
+        derive_measures(found, root)
     if read_work in readers:
         derive_work(found)
     return found
@@ -3535,13 +3563,15 @@ def measures_measure(found, root=None):
     main."""
     measures = [item for item in found.values() if item['type'] == 'MEAS' and item['state'] != 'retired']
     lag = snapshot_lag(root) if root is not None else {}
+    stale = {item['id']: item['body']['stale_since'] for item in sorted(measures, key=lambda item: item['id'])
+             if item['body'].get('stale_since')}
     return {'measures': len(measures), 'fresh': sum(1 for item in measures if item['body']['fresh']),
             'proposed': sum(1 for item in measures if item['state'] == 'proposed'),
             'unread': sum(1 for item in measures if item['body'].get('unread')),
             'slos': {item['id']: {key: item['body'][key] for key in ('value', 'criterion', 'state', 'samples')}
                      for item in sorted(measures, key=lambda item: item['id'])
                      if item['body'].get('source') == SLO_SOURCE and 'value' in item['body']},
-            **({'snapshot_lag': lag} if lag else {})}
+            **({'stale': stale} if stale else {}), **({'snapshot_lag': lag} if lag else {})}
 
 
 def construction_measure(found):
@@ -3997,6 +4027,9 @@ def summary(found):
     counted = found['measurement']
     lines.append(f'measurement: {counted["measures"]} measure(s), {counted["fresh"]} fresh on HEAD, {counted["proposed"]} '
                  f'proposed (no function wired), {counted["unread"]} whose source HEAD does not hold')
+    if counted.get('stale'):
+        lines.append('measurement: data older than its max_age_days: ' + ', '.join(
+            f'{id.removeprefix("MEAS-")} (of {day})' for id, day in counted['stale'].items()))
     if counted.get('slos'):
         lines.append('measurement: SLOs from GitHub: ' + ', '.join(
             f'{id.removeprefix("MEAS-")} {item["value"]} ({item["criterion"]}, {item["state"]}, {item["samples"]} sample(s))'
@@ -4042,6 +4075,8 @@ def main(argv=None):
     stamped = commands.add_parser('stamp', help='stamp target_fingerprints on THREAT, REQ and ARC records')
     stamped.add_argument('--check', action='store_true', help='exit 1 when any record is unstamped or stale without writing')
     measured = commands.add_parser('measure')
+    measured.add_argument('--refresh', action='store_true', help='first renew the recorded snapshots under config/validation '
+                          'from GitHub when they are a day old (writes tracked files); without it measure writes nothing')
     measured.add_argument('--json')
     args = parser.parse_args(argv)
     try:
@@ -4080,7 +4115,7 @@ def main(argv=None):
             return 0
         full_history(ROOT)
         meta = metamodel()
-        if args.command == 'measure':
+        if args.command == 'measure' and args.refresh:
             import runs
             runs.slo_refresh(ROOT)  # a day-old SLO snapshot is rebuilt before objects() folds it; offline it is kept
             runs.verdicts_refresh(ROOT)  # so is the full-suite's verdicts snapshot (derive_verdicts)
@@ -4095,7 +4130,7 @@ def main(argv=None):
                 print(f'WARN {line}')
             print(f'model check: {len(found)} object(s), {len(errors)} error(s), {len(warnings)} warning(s)')
             return 1 if errors or (args.strict and warnings) else 0
-        if refresh_runs(found, ROOT):
+        if args.refresh and refresh_runs(found, ROOT):
             derive_validations(found, ROOT)  # the states objects() derived read the snapshot before it was renewed
         result = measure(meta=meta, found=found)
         if args.json:
