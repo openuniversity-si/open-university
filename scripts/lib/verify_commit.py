@@ -483,6 +483,17 @@ def gate_mode(environ):
     return environ
 
 
+JUDGED_ENV = 'TOWER_JUDGED'  # model.JUDGED_ENV: the gate imports nothing of the model, test_model holds the two equal
+
+
+def judged(environ, base, every):
+    """D-365: tell the tests what this run judges ($TOWER_JUDGED; the model reads it, model.lapse_findings): `main` for the whole suite after a
+    merge, else the base of the change. A finding of main and the calendar, such as an expired exemption, fails the first
+    and only warns in the second when the change does not touch it."""
+    environ[JUDGED_ENV] = 'main' if every else base
+    return environ
+
+
 def main(argv=None, run=run, environ=None):
     parser = argparse.ArgumentParser(prog='verify-commit', description=__doc__.splitlines()[0])
     parser.add_argument('--sha', required=True)
@@ -516,6 +527,7 @@ def main(argv=None, run=run, environ=None):
     if not args.no_post:
         post(repo, args.sha, 'pending', 'the verifier is judging this commit', run)
     try:
+        judged(os.environ, args.base, args.all)
         tails, alone = [], []
         # GATE-PARTS-REUSE (16/11): each part looks up its own share's verdict only; a part's key holds its job's runner
         # image, and the three jobs of one run may land on different images (#142: alone's key differed from main's and
