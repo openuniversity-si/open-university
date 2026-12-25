@@ -1,0 +1,17 @@
+{
+  "id": "STD-model-trailer-errors",
+  "statement": "Before a push, each Implements trailer of the pushed commits names an object the model has and a change can implement (a requirement, a unit or a decision): a trailer that names anything else is refused while its commit can still be written again, not after the merge, when only an erratum can correct it.",
+  "state": "blocking",
+  "owner": "administration",
+  "applies_to": [
+    "CHG"
+  ],
+  "check": {
+    "kind": "function",
+    "ref": "scripts/lib/model.py:trailer_errors"
+  },
+  "basis": [
+    "D-317"
+  ],
+  "note": "Runs in the local check `model` (local-checks.checks, model:local_check). After the merge, scripts/model check reports the same trailer on the change it became."
+}
