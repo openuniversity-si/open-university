@@ -57,7 +57,7 @@
   },
   "dependencies": {
     "@mux/mux-video": "0.31.5",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.16",
     "drizzle-orm": "0.45.4",
     "media-chrome": "4.19.3",
     "next": "16.4.6",
@@ -101,7 +101,8 @@
     },
     "overrides": {
       "esbuild@<0.25.0": "0.25.12",
-      "fast-uri@<3.1.9": "3.1.9"
+      "fast-uri@<3.1.9": "3.1.9",
+      "vite@>=8.0.0 <8.3.7": "8.3.7"
     }
   }
 }
