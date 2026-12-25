@@ -17,9 +17,10 @@ import unittest
 from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(ROOT / 'scripts' / 'lib'))
+sys.path[:0] = [str(ROOT / 'scripts' / 'lib'), str(ROOT / 'infra' / 'service')]
 import config  # noqa: E402
 import test_db  # noqa: E402
+from tower_infra import migrations  # noqa: E402
 
 MIGRATION = ROOT / 'infra/db/migrations/0001_work_log.sql'
 ACCEPTANCE = ROOT / 'scripts/tests/infra_db/acceptance.sql'
@@ -75,6 +76,9 @@ class Acceptance(unittest.TestCase):
         cls.database = urlunsplit((parts.scheme, parts.netloc, '/' + cls.name, '', ''))
         try:
             cls.psql('-f', str(MIGRATION))
+            # The migration creates November 2026's partition of log.event only; the service keeps this month's and the
+            # next one's ahead of the clock, with this statement (migrations.migrate), and so does this database.
+            cls.psql('-c', migrations.PARTITIONS)
             done = cls.psql('-f', str(ACCEPTANCE))
         except BaseException:
             test_db.destroy(cls.url, cls.name)

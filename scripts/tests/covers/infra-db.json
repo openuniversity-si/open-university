@@ -5,6 +5,7 @@
     "scripts/tests/test_infra_db.py",
     "scripts/tests/infra_db/**",
     "infra/db/**",
+    "infra/service/tower_infra/migrations.py",
     "docs/arquitetura-referencia/anexos/*.sql",
     "docs/domain/decisions/D-308.md",
     "units/engine-infra-db/unit.json",
