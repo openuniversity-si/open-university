@@ -86,6 +86,26 @@ describe("verifySlugRedirects (fake site)", () => {
     ]);
   });
 
+  it("fails a new URL that is not there and one whose og:url is the old slug", async () => {
+    site = healthy();
+    delete site.pages["/c/cmu-db/lecture-01-relational-model"];
+    site.pages["/c/cmu-db/lecture-02-sql"] = { canonical: "/c/cmu-db/lecture-02-sql", ogUrl: "/c/cmu-db/fa24-sql" };
+    expect((await run()).failures).toEqual([
+      "/c/cmu-db/01-relational-model → /c/cmu-db/lecture-01-relational-model: new answered 404",
+      "/c/cmu-db/fa24-sql → /c/cmu-db/lecture-02-sql: og:url is /c/cmu-db/fa24-sql",
+    ]);
+  });
+
+  it("reports what a client or a pause rejects with, even when it is not an Error", async () => {
+    site = healthy();
+    const thrower = (value: unknown) => (): never => { throw value; };
+    const refused = await run({ retries: 0, fetch: (url, init) => (url === `${base}/c/cmu-db/fa24-sql` ? Promise.resolve().then(thrower("offline")) : fetch(url, init)) });
+    expect(refused.failures).toEqual(["/c/cmu-db/fa24-sql → /c/cmu-db/lecture-02-sql: GET /c/cmu-db/fa24-sql: offline after 1 attempts."]);
+    let pauses = 0;
+    const stopped = await run({ sleep: () => { pauses += 1; return pauses === 1 ? Promise.resolve().then(thrower("stopped")) : Promise.resolve(); } });
+    expect(stopped.failures).toEqual(["/c/cmu-db/01-relational-model → /c/cmu-db/lecture-01-relational-model: stopped"]);
+  });
+
   it("retries network errors and 503 with backoff, pausing between requests, and gives up after the retries", async () => {
     site = healthy();
     site.flaky["/c/cmu-db/fa24-sql"] = 2;
@@ -116,7 +136,7 @@ describe("verifySlugRedirects: site-wide checks", () => {
 describe("parsePairs and pageUrls", () => {
   it("accepts only lesson path pairs that change", () => {
     expect(parsePairs(pairs)).toEqual(pairs);
-    for (const bad of [{}, [{ from: "/c/a", to: "/c/a/b" }], [{ from: "/c/a/b", to: "/c/a/b" }], [{ from: "c/a/b", to: "/c/a/c" }]]) expect(() => parsePairs(bad), JSON.stringify(bad)).toThrow();
+    for (const bad of [{}, [{ from: "/c/a", to: "/c/a/b" }], [{ from: "/c/a/b", to: "/c/a/b" }], [{ from: "c/a/b", to: "/c/a/c" }], [null]]) expect(() => parsePairs(bad), JSON.stringify(bad)).toThrow();
   });
 
   it("reads canonical and og:url in any attribute order, null when absent", () => {

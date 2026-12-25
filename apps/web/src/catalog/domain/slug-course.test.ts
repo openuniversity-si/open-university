@@ -98,14 +98,15 @@ describe("slugCourseFromTables", () => {
       ],
       course_editions: [{ id: "e-1", course_id: "course-odd", label: "2024", term: null, year: 2024, position: 1 }],
       lessons: [
-        { id: "lesson-9", course_id: "course-odd", edition_id: "gone", part: "lectures", slug: "old", position: 2, kind: "lecture", youtube_title: "Orphan" },
-        { id: "lesson-8", course_id: "course-odd", edition_id: "e-1", part: "lectures", slug: "kept", position: 1, kind: "lecture", youtube_title: "Kept" },
+        { id: "lesson-909", course_id: "course-odd", edition_id: "gone", part: "lectures", slug: "old", position: 2, kind: "lecture", youtube_title: "Orphan" },
+        { id: "lesson-908", course_id: "course-odd", edition_id: "e-1", part: "lectures", slug: "kept", position: 1, kind: "lecture", youtube_title: "Kept" },
+        { id: "lesson-910", course_id: "course-odd", edition_id: "gone", part: "lectures", slug: "older", position: 3, kind: "lecture", youtube_title: "Orphan Two" },
       ],
       catalog_texts: [],
     } as unknown as CatalogTables;
     expect(slugCourseFromTables(bare, "course-empty")).toMatchObject({ editions: [], lessons: [] });
     const odd = slugCourseFromTables(bare, "course-odd");
-    expect(odd?.lessons.map((entry) => entry.id)).toEqual(["lesson-8", "lesson-9"]);
-    expect(reslugCourse(odd ?? { slug: "odd", title: "Odd", institution: null, editions: [], lessons: [] })[0]?.after).toBeTruthy();
+    expect(odd?.lessons.map((entry) => entry.id)).toEqual(["lesson-908", "lesson-909", "lesson-910"]);
+    expect(reslugCourse(odd ?? { slug: "odd", title: "Odd", institution: null, editions: [], lessons: [] }).map((result) => result.after)).toEqual(["kept", "orphan", "orphan-two"]);
   });
 });
