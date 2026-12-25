@@ -658,6 +658,49 @@ def _classify_merge(files, defaults):
     return touches_product, touches_capacity, touches_meta
 
 
+def _split_pairs(merges, defaults):
+    """Consecutive merges that split one scope: the same files, or one branch landing a part of the other's files."""
+    chronological = list(reversed(merges))
+    split_window = defaults['split_window_seconds']
+    split_pairs = []
+    for index in range(1, len(chronological)):
+        prev, curr = chronological[index - 1], chronological[index]
+        gap = abs(curr['timestamp'] - prev['timestamp'])
+        if gap > split_window or not prev['files'] or not curr['files']:
+            continue
+        prev_set, curr_set = set(prev['files']), set(curr['files'])
+        same_files = prev_set == curr_set
+        same_branch = bool(prev['branch'] and curr['branch'] and prev['branch'] == curr['branch'])
+        subset_same_branch = same_branch and (prev_set <= curr_set or curr_set <= prev_set)
+        if same_files or subset_same_branch:
+            split_pairs.append({
+                'first_pr': prev['pr'],
+                'second_pr': curr['pr'],
+                'first_sha': prev['sha'],
+                'second_sha': curr['sha'],
+                'gap_seconds': gap,
+                'reason': 'identical_files' if same_files else 'same_branch_subset_scope',
+            })
+    return split_pairs
+
+
+def useful_deliveries(root, ladder, merges):
+    """The merges that are useful deliveries (SEMENTE section 3 v2, D-358): product, or capacity that is not the model's and
+    the governance's own upkeep; without the later half of a split scope, and without a change that escaped (reverted, or
+    a defect it brought to main: model.read_escapes)."""
+    import model
+    defaults = ladder['defaults']
+    late_halves = {pair['second_sha'] for pair in _split_pairs(merges, defaults)}
+    escaped = {item['body']['escaped'] for item in model.read_escapes(root)}
+    found = []
+    for merge in merges:
+        product, capacity, meta = _classify_merge(merge['files'], defaults)
+        if (product or (capacity and not meta)) and merge['sha'] not in late_halves \
+                and model._change_id(merge['sha'], merge['subject']) not in escaped:
+            found.append(merge)
+    return found
+
+
 def measure_signal_to_overhead(root, ladder, merges=None):
     """Indicator 6 (C8): product/capacity work share vs. meta-governance overhead and PR-split detection."""
     spec = ladder['indicators']['signal_to_overhead']
@@ -705,29 +748,7 @@ def measure_signal_to_overhead(root, ladder, merges=None):
         elif not touches_meta:
             other_n += 1
 
-    # Detect consecutive PRs merged within split_window_seconds that split identical file sets or
-    # land sequential single-file / overlapping commits from the exact same branch.
-    chronological = list(reversed(merges))
-    split_window = defaults['split_window_seconds']
-    split_pairs = []
-    for index in range(1, len(chronological)):
-        prev, curr = chronological[index - 1], chronological[index]
-        gap = abs(curr['timestamp'] - prev['timestamp'])
-        if gap > split_window or not prev['files'] or not curr['files']:
-            continue
-        prev_set, curr_set = set(prev['files']), set(curr['files'])
-        same_files = prev_set == curr_set
-        same_branch = bool(prev['branch'] and curr['branch'] and prev['branch'] == curr['branch'])
-        subset_same_branch = same_branch and (prev_set <= curr_set or curr_set <= prev_set)
-        if same_files or subset_same_branch:
-            split_pairs.append({
-                'first_pr': prev['pr'],
-                'second_pr': curr['pr'],
-                'first_sha': prev['sha'],
-                'second_sha': curr['sha'],
-                'gap_seconds': gap,
-                'reason': 'identical_files' if same_files else 'same_branch_subset_scope',
-            })
+    split_pairs = _split_pairs(merges, defaults)
 
     total = len(merges)
     product_share = product_n / total

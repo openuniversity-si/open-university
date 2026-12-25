@@ -186,6 +186,29 @@ class EightExternalTrustIndicators(unittest.TestCase):
         self.assertEqual(res['escapes_total'], 1)
         self.assertEqual(res['escapes_by_source'], {'reverts': 1, 'errata': 1, 'full_suite_regressions': 0, 'fixes_pr': 0})
 
+    def test_useful_deliveries_leave_out_upkeep_split_scopes_and_what_escaped(self):
+        import model
+        _, t1, t2, t3, t4 = FIXTURE['commit_times']
+        merge_feature(self.root, 'product', '1', {'apps/web/a.ts': 'a'}, t1)
+        broken = run_git(self.root, 'rev-parse', 'HEAD^2').strip()
+        merge_feature(self.root, 'upkeep', '2', {'config/model/x.json': '{}'}, t2)
+        merge_feature(self.root, 'capacity', '3', {'infra/service/x.py': 'x = 1\n'}, t3)
+        merge_feature(self.root, 'split', '4', {'infra/service/x.py': 'x = 2\n'}, t3)
+
+        def useful():
+            merges = trust_metrics.first_parent_merges(self.root, self.ladder['defaults']['max_window_merges'])
+            return [merge['pr'] for merge in trust_metrics.useful_deliveries(self.root, self.ladder, merges)]
+        self.assertEqual([str(pr) for pr in useful()], ['3', '1'])  # not the model's upkeep, nor the later half of a split
+        merge_feature(self.root, 'revert', '5', {'config/model/y.json': '{}'}, t4,
+                      commit_msg=f'Revert "product"\n\nThis reverts commit {broken}.')
+        self.assertEqual([str(pr) for pr in useful()], ['3'])  # nor a change that was reverted
+        self.assertEqual({json.loads((ROOT / f'config/problem/{name}.json').read_text())['measure']['kind']
+                          for name in ('NC-throughput', 'NC-throughput-2', 'NC-throughput-3')}, {'useful-per-day'})
+        day = {'window': {'kind': 'days', 'size': 1}}
+        raw, counted = (model.measured({'measure': {'kind': kind}, **day}, {}, ROOT, '2026-11-17')[0]
+                        for kind in ('merges-per-day', 'useful-per-day'))
+        self.assertTrue(0 < counted < raw, (counted, raw))  # 16/11 of this repository, whose history does not change
+
     def test_an_erratum_written_by_the_merge_it_corrects_is_not_an_escape(self):
         _, t1, t2, _, _ = FIXTURE['commit_times']
         run_git(self.root, 'checkout', '-b', 'feat-a')
