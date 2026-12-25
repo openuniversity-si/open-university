@@ -1518,12 +1518,21 @@ def aged(measure, root, today):
 def measured(body, found, root, today):
     """(value, enough) of one validation's measure; value None when there is no source or no data."""
     measure, window = body['measure'], body.get('window', {'kind': 'days', 'size': 1})
-    if measure['kind'] == 'merges-per-day':
+    if measure['kind'] in ('merges-per-day', 'useful-per-day'):
         from datetime import date, timedelta
         last = date.fromisoformat(today) - timedelta(days=1)
         days = {(last - timedelta(days=offset)).isoformat() for offset in range(window['size'])}
-        dates = [day for _, day in _merges(root)]
-        return (sum(1 for day in dates if day in days) / window['size'], bool(dates) and min(dates) <= min(days))
+        merges = _merges(root)
+        dates = [day for _, day in merges]
+        counted = [(sha, day) for sha, day in merges if day in days]
+        if measure['kind'] == 'useful-per-day' and counted:
+            import trust_metrics
+            ladder, _ = trust_metrics.load_ladder(root)
+            newest = max(index for index, (_, day) in enumerate(merges) if day in days) + 1  # through the window's oldest
+            useful = {merge['sha'] for merge in trust_metrics.useful_deliveries(
+                root, ladder, trust_metrics.first_parent_merges(root, newest))}
+            counted = [(sha, day) for sha, day in counted if sha in useful]
+        return (len(counted) / window['size'], bool(dates) and min(dates) <= min(days))
     if measure['kind'] == 'trailer-rate':
         merges = _merges(root)[:window['size']]
         if not merges:

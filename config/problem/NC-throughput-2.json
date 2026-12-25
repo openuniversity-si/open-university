@@ -1,12 +1,12 @@
 {
   "id": "NC-throughput-2",
-  "statement": "Ladder step 2: 10,000 merged PRs a day over 7 days, with no guard worse.",
+  "statement": "Ladder step 2: 10,000 verified useful deliveries a day over 7 days, with no guard worse (SEMENTE section 3 v2, D-358): merges of product or capacity work, without the model's own upkeep, split scopes and changes that escaped.",
   "level": "csf",
   "necessary_for": [
     "INT-ladder-2"
   ],
   "measure": {
-    "kind": "merges-per-day"
+    "kind": "useful-per-day"
   },
   "comparator": "gte",
   "threshold": 10000,
@@ -17,7 +17,7 @@
   "baseline": {
     "value": 32.86,
     "date": "2026-11-19",
-    "source": "scripts/model measure (VAL-ladder-1)"
+    "source": "scripts/model measure (VAL-ladder-1); merged PRs a day, before the measure counted useful deliveries (D-358)"
   },
   "accepted": {
     "by": "Daniel",
