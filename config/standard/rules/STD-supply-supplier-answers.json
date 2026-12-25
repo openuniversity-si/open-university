@@ -8,7 +8,7 @@
   ],
   "check": {
     "kind": "function",
-    "ref": "scripts/lib/model.py:supply_findings"
+    "ref": "scripts/lib/model_security.py:supply_findings"
   },
   "basis": [
     "D-320",

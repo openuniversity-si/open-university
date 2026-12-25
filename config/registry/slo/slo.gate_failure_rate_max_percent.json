@@ -7,7 +7,7 @@
   "description": "Highest share of failed tier-1 gate verdicts among the last slo.sample_window_events: none (D-337, the target is the whole; it was 20, a first value plan v3 §9.2 never set). A red verdict breaches it, and slo.breached asks the PR that removes the cause.",
   "x-readers": [
     "docs/process/EVENTS.md",
-    "scripts/lib/model.py",
+    "scripts/lib/model_measured.py",
     "scripts/lib/slo.py"
   ]
 }

@@ -9,7 +9,7 @@
   ],
   "check": {
     "kind": "function",
-    "ref": "scripts/lib/model.py:independently_approved"
+    "ref": "scripts/lib/model_decisions.py:independently_approved"
   },
   "basis": [
     "D-360",

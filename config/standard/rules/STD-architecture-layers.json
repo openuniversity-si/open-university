@@ -8,7 +8,7 @@
   ],
   "check": {
     "kind": "function",
-    "ref": "scripts/lib/model.py:layer_errors"
+    "ref": "scripts/lib/model_reads.py:layer_errors"
   },
   "basis": [
     "D-322"

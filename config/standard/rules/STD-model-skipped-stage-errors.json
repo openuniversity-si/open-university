@@ -8,7 +8,7 @@
   ],
   "check": {
     "kind": "function",
-    "ref": "scripts/lib/model.py:skipped_stage_errors"
+    "ref": "scripts/lib/model_standard.py:skipped_stage_errors"
   },
   "basis": [
     "D-326"
