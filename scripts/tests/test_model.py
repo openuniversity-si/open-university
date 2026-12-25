@@ -1537,8 +1537,11 @@ class Supply(unittest.TestCase):
         write(self.root, 'config/supply/advisories.json', {'advisories': [
             {'id': 'ADV-ghsa-aaaa', 'package': 'pkg-a', 'versions': ['1.0.0'], 'severity': 'low', 'patched': '>=2.0.0'}]})
 
+    def accept(self):
+        write(self.root, 'docs/domain/decisions/D-9.md', '---\nnumber: D-9\ntime: 1/1 00:00 BRT\npremises: none\nauthority: owner\n---\n**x**\n')
+
     def measure(self):
-        readers = (model.read_suppliers, model.read_dependencies, model.read_advisories)
+        readers = (model.read_suppliers, model.read_dependencies, model.read_advisories, model.read_decisions)
         return model.measure(self.root, model.metamodel(self.root), model.objects(self.root, readers))['systems']['security']
 
     def test_an_advisory_affecting_a_component_in_use_keeps_both_unconformant_and_the_system_below_f(self):
@@ -1551,6 +1554,7 @@ class Supply(unittest.TestCase):
         self.assertEqual((supply['weaknesses'], supply['level']), (1, 'N'))
         write(self.root, 'config/supply/exemptions/ADV-ghsa-aaaa.json', {'reason': 'r', 'deadline': '2099-01-01'})
         self.assertEqual(self.measure()['level'], 'N', 'D-336: an exemption no decision accepts leaves the advisory affecting')
+        self.accept()
         write(self.root, 'config/supply/exemptions/ADV-ghsa-aaaa.json', {'reason': 'r', 'deadline': '2099-01-01', 'authorized_by': 'D-9'})
         supply = self.measure()
         self.assertEqual((supply['weaknesses'], supply['level']), (0, 'F'))
