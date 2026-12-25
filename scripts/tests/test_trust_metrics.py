@@ -41,7 +41,7 @@ def run_git(root, *args, stamp=None):
     if stamp:
         env['GIT_AUTHOR_DATE'] = stamp
         env['GIT_COMMITTER_DATE'] = stamp
-    subprocess.run(['git', '-C', str(root), *args], env=env, check=True, capture_output=True, text=True)
+    return subprocess.run(['git', '-C', str(root), *args], env=env, check=True, capture_output=True, text=True).stdout
 
 
 def init_repo(root):
@@ -170,27 +170,52 @@ class EightExternalTrustIndicators(unittest.TestCase):
         self.assertEqual(green['state'], 'met')
         self.assertEqual(green['pass_rate'], 1)
 
-    def test_indicator_2_external_escapes_and_rework_without_fixes_pr(self):
-        _, t1, t2, _, _ = FIXTURE['commit_times']
+    def test_indicator_2_counts_the_escapes_of_the_model_once_each_by_source(self):
+        _, t1, t2, t3, _ = FIXTURE['commit_times']
         merge_feature(self.root, 'feat-a', '1', {'apps/web/a.ts': 'export const x = 1;\n'}, t1)
+        feature = run_git(self.root, 'rev-parse', 'HEAD^2').strip()
         merge_feature(self.root, 'feat-b', '2', {'apps/web/a.ts': 'export const x = 2;\n'}, t2,
-                      commit_msg='Revert "work on feat-a"')
-        write_json(self.root, 'config/model/errata.json', {'errata': [{'commit': 'abc', 'was': 'x', 'is': None}]})
-        write_json(self.root, 'config/validation/verdicts.json', {
-            'at': t2,
-            'runs': [
-                {'sha': 'bad', 'conclusion': 'failure', 'completed': t2},
-                {'sha': 'ok', 'conclusion': 'success', 'completed': t1},
-            ],
-        })
+                      commit_msg=f'Revert "work on feat-a"\n\nThis reverts commit {feature}.')
         res = trust_metrics.measure_change_failure_rework(self.root, self.ladder)
-        self.assertEqual(res['state'], 'not-met')
-        self.assertGreater(res['escapes_total'], 0)
-        self.assertEqual(res['escapes_by_source']['reverts'], 1)
-        self.assertEqual(res['escapes_by_source']['errata'], 1)
-        self.assertEqual(res['escapes_by_source']['full_suite_regressions'], 1)
-        self.assertEqual(res['escapes_by_source']['fixes_pr'], 0)
+        self.assertEqual((res['state'], res['escapes_total']), ('not-met', 1))
         self.assertGreater(res['rework_rate'], 0)
+        # a later merge records an erratum of the same change: found by two sources, one escape
+        errata = {'errata': [{'commit': feature, 'was': 'x', 'is': None}]}
+        merge_feature(self.root, 'feat-c', '3', {'config/model/errata.json': json.dumps(errata)}, t3)
+        res = trust_metrics.measure_change_failure_rework(self.root, self.ladder)
+        self.assertEqual(res['escapes_total'], 1)
+        self.assertEqual(res['escapes_by_source'], {'reverts': 1, 'errata': 1, 'full_suite_regressions': 0, 'fixes_pr': 0})
+
+    def test_an_erratum_written_by_the_merge_it_corrects_is_not_an_escape(self):
+        _, t1, t2, _, _ = FIXTURE['commit_times']
+        run_git(self.root, 'checkout', '-b', 'feat-a')
+        write_text(self.root, 'a.txt', 'a')
+        run_git(self.root, 'add', 'a.txt')
+        run_git(self.root, 'commit', '-m', 'work', stamp=t1)
+        wrong = run_git(self.root, 'rev-parse', 'HEAD').strip()
+        write_json(self.root, 'config/model/errata.json', {'errata': [{'commit': wrong, 'was': 'x', 'is': None}]})
+        run_git(self.root, 'add', 'config/model/errata.json')
+        run_git(self.root, 'commit', '-m', 'the erratum', stamp=t1)
+        run_git(self.root, 'checkout', 'main')
+        run_git(self.root, 'merge', '--no-ff', 'feat-a', '-m', 'Merge pull request #1 from owner/feat-a', stamp=t2)
+        res = trust_metrics.measure_change_failure_rework(self.root, self.ladder)
+        self.assertEqual((res['state'], res['escapes_total']), ('met', 0))
+
+    def test_a_failed_deploy_refuses_the_indicator_with_no_escape(self):
+        _, t1, _, _, _ = FIXTURE['commit_times']
+        merge_feature(self.root, 'feat-a', '1', {'a.txt': 'a'}, t1)
+        write_json(self.root, 'config/validation/runs/deploy-live.json', {'runs': [{'id': 'd', 'conclusion': 'failure'}]})
+        res = trust_metrics.measure_change_failure_rework(self.root, self.ladder)
+        self.assertEqual((res['state'], res['escapes_total'], res['deploy_failures']), ('not-met', 0, 1))
+
+    def test_the_trust_report_and_the_model_count_the_same_escapes_of_this_repository(self):
+        import model
+        ladder, _ = trust_metrics.load_ladder(ROOT)
+        merges = trust_metrics.first_parent_merges(ROOT, ladder['defaults']['max_window_merges'])
+        window = {model._change_id(merge['sha'], merge['subject']) for merge in merges}
+        counted = [item for item in model.read_escapes(ROOT) if item['body']['escaped'] in window]
+        res = trust_metrics.measure_change_failure_rework(ROOT, ladder, merges)
+        self.assertEqual(res['escapes_total'], len(counted))
 
     def test_indicator_3_first_pass_unwired_flakes_never_green(self):
         write_json(self.root, 'config/validation/slo.json', {
