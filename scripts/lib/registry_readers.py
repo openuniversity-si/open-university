@@ -86,6 +86,17 @@ def missing(root):
     return sorted((key, name) for key, names in sites(root).items() for name in names if name not in known[key][1])
 
 
+def local_check(ctx):
+    """The local check of the declared readers (local-checks.checks, handler `registry_readers:local_check`): a push whose
+    tree reads a key its x-readers does not name is refused here, with the command that declares it, and not a round
+    later by config-readers.test.sh. The list stays declared: a scan wide enough to replace it names six times the
+    readers, and the gate would select their tests on every registry change."""
+    if not (Path(ctx.root) / 'config' / 'registry').is_dir():
+        return []
+    return [f'{key}: read by {name}, not in its x-readers; run python3 scripts/lib/registry_readers.py --fix, then '
+            f'scripts/generate registry' for key, name in missing(ctx.root)]
+
+
 def fix(root):
     gaps, known = missing(root), keys(root)
     for key, name in gaps:

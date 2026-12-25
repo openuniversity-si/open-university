@@ -50,6 +50,18 @@ class Fixture(unittest.TestCase):
         self.assertNotIn('scripts/lib/operation_config.py', registry_readers.sites(self.root)['demo.flag'])
         self.assertEqual(registry_readers.missing(self.root), [('demo.flag', 'scripts/lib/new.py')])
 
+    def test_the_local_check_refuses_the_gap_with_its_fix_and_passes_once_fixed(self):
+        import local_checks
+        ctx = local_checks.Context(self.root)
+        errors = registry_readers.local_check(ctx)
+        self.assertEqual(len(errors), 1)
+        for part in ('demo.flag', 'scripts/lib/new.py', '--fix'):
+            self.assertIn(part, errors[0])
+        registry_readers.fix(self.root)
+        data = json.loads((self.root / 'config/registry/demo/demo.flag.json').read_text())
+        (self.root / 'config/registry/demo.json').write_text(json.dumps({'properties': {'demo.flag': data}}))
+        self.assertEqual(registry_readers.local_check(ctx), [])
+
     def test_only_sources_read_and_fix_declares_the_gap(self):
         self.assertEqual(registry_readers.missing(self.root), [('demo.flag', 'scripts/lib/new.py')])
         self.assertEqual(registry_readers.fix(self.root), 1)
