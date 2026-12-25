@@ -80,6 +80,20 @@ describe("cleanLessonSlug: real titles (BRIEF-P7 §1)", () => {
   });
 });
 
+describe("cleanLessonSlug: a name around the topic", () => {
+  const slug = (youtubeTitle: string) => cleanLessonSlug({ youtubeTitle, courseTitle: "Databases", courseSlug: "databases", position: 1, kind: "lecture" }, none);
+
+  it("numbers by the first marker when a letter code comes before a numbered word", () => {
+    expect(slug("L1 - Week 2 recap")).toBe("lecture-01-week-2-recap");
+  });
+
+  it("drops the course name after a dash and before a colon, and keeps a colon that names the topic", () => {
+    expect(slug("Query Plans - Databases")).toBe("query-plans");
+    expect(slug("Databases: Query Plans")).toBe("query-plans");
+    expect(slug("Query Plans: Joins")).toBe("query-plans-joins");
+  });
+});
+
 describe("cleanLessonSlug: properties over every real title, both sources", () => {
   it("is within 60 characters and matches the CHECK", () => {
     for (const input of inputs) {

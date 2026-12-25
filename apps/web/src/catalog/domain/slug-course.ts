@@ -35,7 +35,6 @@ function pushGroup<T>(groups: Map<string, T[]>, key: string, row: T): void {
 }
 
 interface SlugIndex {
-  readonly courses: ReadonlyMap<string, CatalogTables["courses"][number]>;
   readonly authors: ReadonlyMap<string, CatalogTables["authors"][number]>;
   readonly editionsByCourse: ReadonlyMap<string, CatalogTables["course_editions"][number][]>;
   readonly lessonsByCourse: ReadonlyMap<string, CatalogTables["lessons"][number][]>;
@@ -54,40 +53,33 @@ function slugIndex(tables: CatalogTables): SlugIndex {
     if (text.entity_kind === "lesson" && text.field === "displayTitle" && text.status === "approved") titles.set(text.entity_id, text.text);
   }
   return {
-    courses: new Map(tables.courses.map((course) => [course.id, course])),
     authors: new Map(tables.authors.map((author) => [author.id, author])),
     editionsByCourse, lessonsByCourse, titles,
   };
 }
 
-function slugCourseFromIndex(index: SlugIndex, courseId: string): SlugCourse | null {
-  const course = index.courses.get(courseId);
-  if (!course) return null;
+function slugCourseFromIndex(index: SlugIndex, course: CatalogTables["courses"][number]): SlugCourse {
   const author = index.authors.get(course.author_id);
-  const editions = index.editionsByCourse.get(courseId) ?? [];
+  const editions = index.editionsByCourse.get(course.id) ?? [];
   const rank = new Map(editions.map((edition, position) => [edition.id, position]));
   return {
     slug: course.slug, title: course.title, institution: author && author.kind !== authorKind.person ? author.name : null,
     editions: editions.map((edition) => ({ id: edition.id, label: edition.label, term: edition.term, year: edition.year })),
-    lessons: [...(index.lessonsByCourse.get(courseId) ?? [])]
+    lessons: [...(index.lessonsByCourse.get(course.id) ?? [])]
       .sort((a, b) => (rank.get(a.edition_id) ?? 0) - (rank.get(b.edition_id) ?? 0) || a.position - b.position)
       .map((lesson) => ({ id: lesson.id, editionId: lesson.edition_id, position: lesson.position, kind: lesson.kind, youtubeTitle: lesson.youtube_title, displayTitle: index.titles.get(lesson.id) ?? null, slug: lesson.slug })),
   };
 }
 
 export function slugCourseFromTables(tables: CatalogTables, courseId: string): SlugCourse | null {
-  return slugCourseFromIndex(slugIndex(tables), courseId);
+  const course = tables.courses.find((row) => row.id === courseId);
+  return course ? slugCourseFromIndex(slugIndex(tables), course) : null;
 }
 
 /** Every course, from one index. Doctor checks the whole catalog; one `slugCourseFromTables` per course does not. */
 export function slugCoursesFromTables(tables: CatalogTables): Map<string, SlugCourse> {
   const index = slugIndex(tables);
-  const courses = new Map<string, SlugCourse>();
-  for (const course of tables.courses) {
-    const slugCourse = slugCourseFromIndex(index, course.id);
-    if (slugCourse) courses.set(course.id, slugCourse);
-  }
-  return courses;
+  return new Map(tables.courses.map((course) => [course.id, slugCourseFromIndex(index, course)]));
 }
 
 export interface Reslug {

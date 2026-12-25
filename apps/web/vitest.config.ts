@@ -22,11 +22,11 @@ export default defineConfig({
     ],
   },
   test: {
-    // `pnpm test` enforces full coverage of the pure progress rules (F11) and ≥ 90 % of the lesson slug rule, its course-wide
+    // `pnpm test` enforces full coverage (D-337) of the pure progress rules (F11), the lesson slug rule, its course-wide
     // form, the batch planner and the redirect verifier (P7).
     coverage: {
       provider: "v8", include: ["src/progress/domain/rules.ts", ...SLUG_FILES], reporter: ["text-summary"],
-      thresholds: { "src/progress/domain/rules.ts": { 100: true }, ...Object.fromEntries(SLUG_FILES.map((file) => [file, { lines: 90, branches: 90, functions: 90, statements: 90 }])) },
+      thresholds: Object.fromEntries(["src/progress/domain/rules.ts", ...SLUG_FILES].map((file) => [file, { 100: true }])),
     },
     projects: [
       {
