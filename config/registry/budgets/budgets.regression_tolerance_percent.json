@@ -1,6 +1,6 @@
 {
   "type": "number",
-  "default": 10,
+  "default": 0,
   "minimum": 0,
   "x-unit": "percent",
   "description": "Percent a measured p95 may exceed its baseline before the gate fails (D-069 item 14). Applies to the battery per unit (limit: battery.unit_time_limit), the web bundle and the page latency. A tolerance only tightens.",

@@ -133,10 +133,15 @@ class Baseline(unittest.TestCase):
             repo.baseline((budgets.BATTERY, 'engine-slo', F['upward_s']))
             self.assertTrue(any('never rewritten upward' in e for e in repo.errors()))
 
-    def test_a_baseline_within_the_tolerance_or_lower_passes(self):
+    def test_a_baseline_rewritten_upward_by_any_amount_is_refused_with_no_tolerance(self):  # D-337: the bound is none
         with Repo() as repo:
             repo.baseline((budgets.BATTERY, 'engine-slo', F['baseline_s']), commit=True)
             repo.baseline((budgets.BATTERY, 'engine-slo', F['small_upward_s']))
+            self.assertTrue(any('never rewritten upward' in e for e in repo.errors()))
+
+    def test_a_baseline_kept_or_lower_passes(self):
+        with Repo() as repo:
+            repo.baseline((budgets.BATTERY, 'engine-slo', F['baseline_s']), commit=True)
             self.assertEqual(repo.errors(), [])
             repo.baseline((budgets.BATTERY, 'engine-slo', F['lower_s']))
             self.assertEqual(repo.errors(), [])
