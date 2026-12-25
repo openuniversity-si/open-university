@@ -39,7 +39,7 @@ export function parsePairs(value: unknown): SlugPair[] {
 /** The `<link rel=canonical>` href and the `og:url` content of a page, whatever the attribute order. */
 export function pageUrls(html: string): { canonical: string | null; ogUrl: string | null } {
   const tags = html.match(/<(?:link|meta)\b[^>]*>/gi) ?? [];
-  const attributes = (tag: string) => Object.fromEntries([...tag.matchAll(/([a-z:-]+)\s*=\s*"([^"]*)"/gi)].map((match) => [String(match[1]).toLowerCase(), match[2] ?? ""]));
+  const attributes = (tag: string) => Object.fromEntries([...tag.matchAll(/([a-z:-]+)\s*=\s*"([^"]*)"/gi)].map((match) => [String(match[1]).toLowerCase(), String(match[2])]));
   let canonical: string | null = null;
   let ogUrl: string | null = null;
   for (const tag of tags) {
@@ -95,7 +95,7 @@ export async function verifySlugRedirects(options: VerifyOptions): Promise<Verif
   }
 
   const sitemap = await get("/sitemap.xml");
-  const locs = new Set([...(await sitemap.text()).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((match) => new URL(match[1] ?? "", `${base}/`).pathname));
+  const locs = new Set([...(await sitemap.text()).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((match) => new URL(String(match[1]), `${base}/`).pathname));
   const missing = options.pairs.filter((pair) => !locs.has(pair.to)).map((pair) => pair.to);
   const stale = options.pairs.filter((pair) => locs.has(pair.from)).map((pair) => pair.from);
   if (sitemap.status !== 200) failures.push(`sitemap.xml answered ${String(sitemap.status)}`);
