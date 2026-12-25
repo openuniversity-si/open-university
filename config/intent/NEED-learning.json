@@ -1,0 +1,10 @@
+{
+  "id": "NEED-learning",
+  "statement": "A learner can find a course, watch its lessons in order and come back to where they stopped, with no broken link, no lost progress, a page that opens fast, access for people with disabilities and personal data treated under the LGPD.",
+  "state": "validated",
+  "owner": "Daniel",
+  "refines": [
+    "INT-open-university"
+  ],
+  "source": "docs/domain/CONTRACT.md"
+}

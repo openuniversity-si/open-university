@@ -1,0 +1,7 @@
+{
+  "id": "INT-open-university",
+  "statement": "Open University makes university courses that are already public easy to find and follow, free: a learner finds a course, follows its lessons in order and keeps their progress, on any device and with any ability, and their personal data is used only for that.",
+  "state": "active",
+  "owner": "Daniel",
+  "source": "docs/domain/CONTRACT.md"
+}

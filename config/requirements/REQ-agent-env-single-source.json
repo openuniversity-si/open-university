@@ -15,7 +15,7 @@
   "verification": "test",
   "target_fingerprints": {
     "D-341": "73a7f90371ea",
-    "NEED-autonomy": "5847ffac3762",
-    "NEED-cost": "3a15f76c4db5"
+    "NEED-autonomy": "1c011cd72394",
+    "NEED-cost": "323a44c3bdc9"
   }
 }
