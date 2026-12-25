@@ -4,8 +4,10 @@ the inventory and the conformance. Hermetic: no network; the error cases run on 
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -594,8 +596,53 @@ class TargetsFull(unittest.TestCase):
 
     def test_this_checkout_holds_every_target_at_the_whole_or_exempted(self):
         found = model.objects(ROOT)
-        self.assertEqual(model.target_errors(found, ROOT), [])
+        self.assertEqual(model.target_errors(found, ROOT, lapsed=[]), [])
+        # D-365: an exemption that expired fails the suite of main, or the change that touches it, never another change
+        self.assertEqual(model.lapse_findings(found, ROOT, judged=os.environ.get(model.JUDGED_ENV))[0], [])
         self.assertEqual(found[model.TARGETS_RULE]['state'], 'blocking')
+
+    def test_an_expired_exemption_fails_main_and_only_warns_a_change_that_does_not_touch_it(self):
+        def git(*args):
+            return subprocess.run(['git', '-c', 'user.email=t@t', '-c', 'user.name=t', *args], cwd=self.root, check=True,
+                                  capture_output=True, text=True).stdout.strip()
+
+        def commit(message):
+            git('add', '-A')
+            git('commit', '-q', '-m', message)
+            return git('rev-parse', 'HEAD')
+        day, late = '2026-12-25', '2026-12-19'
+        self.key('slo.percentile', self.top - 1, maximum=self.top)
+        found = self.tail('slo.percentile', valid_until=late)
+        git('init', '-q', '-b', 'main')
+        base = commit('base')
+        write(self.root, 'other.txt', 'x')
+        commit('an unrelated change')
+        self.assertEqual(model.target_errors(found, self.root, day, []), [])  # the expired one is judged apart
+        errors, warnings = model.lapse_findings(found, self.root, day, base)
+        self.assertEqual((errors, len(warnings)), ([], 1))
+        for part in ('TAIL-x', 'slo.percentile', 'D-337', late):  # its id, scope, decision and date
+            self.assertIn(part, warnings[0])
+        self.assertEqual(len(model.lapse_findings(found, self.root, day)[1]), 1)  # nothing judged: a warning too
+        errors, warnings = model.lapse_findings(found, self.root, day, model.MAIN_JUDGED)
+        self.assertEqual((len(errors), warnings), (1, []))
+        self.assertIn('EXPIRED exemption TAIL-x', '\n'.join(self.expired_lines(found, day)))
+        self.assertEqual(len(model.lapse_findings(found, self.root, day, 'no-such-ref')[0]), 1)
+        self.key('slo.percentile', self.top - 1 - 1, maximum=self.top)
+        commit('loosens what it exempted')
+        self.assertEqual(len(model.lapse_findings(found, self.root, day, base)[0]), 1)
+        for bad in ({'state': 'revoked'}, {'decision': {'id': 'D-337', 'type': 'D', 'state': 'accepted',
+                                                         'authority': 'session', 'links': []}}):
+            refused = self.tail('slo.percentile', **{'valid_until': late, **bad})
+            self.assertEqual(len(model.target_errors(refused, self.root, day, [])), 1, bad)  # refused as before
+
+    def test_the_gate_names_main_and_the_base_as_the_model_reads_them(self):
+        import verify_commit
+        self.assertEqual(verify_commit.JUDGED_ENV, model.JUDGED_ENV)
+        self.assertEqual(verify_commit.judged({}, 'abc', True), {model.JUDGED_ENV: model.MAIN_JUDGED})
+        self.assertEqual(verify_commit.judged({}, 'abc', False), {model.JUDGED_ENV: 'abc'})
+
+    def expired_lines(self, found, day):
+        return [f'EXPIRED exemption {tail["id"]}' for tail in model.management_measure(found, day)['expired_exemptions']]
 
 
 class StandardManagement(unittest.TestCase):

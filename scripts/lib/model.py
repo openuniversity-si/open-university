@@ -897,6 +897,49 @@ def active_tailoring(found, today):
     return approved, unapproved
 
 
+def lapsed_tailoring(found, today):
+    """The TAIL exemptions still marked active whose validity passed and whose decision was independently approved: what
+    D-365 treats as a finding of main. One never approved, self-approved or revoked is not here: it exempts nothing."""
+    return [item for item in sorted(found.values(), key=lambda entry: entry['id'])
+            if item['type'] == 'TAIL' and item['state'] == 'active' and item['body'].get('valid_until', '') < today
+            and independently_approved(found.get(item['body'].get('authorized_by')))]
+
+
+def lapse_line(item):
+    body = item['body']
+    return (f'{item["id"]}: the exemption of {body["scope"]} from {body["exempts"]} ({body["authorized_by"]}) expired on '
+            f'{body["valid_until"]}')
+
+
+JUDGED_ENV = 'TOWER_JUDGED'  # what verify-commit judges: MAIN_JUDGED for the whole suite on main, else the base's sha
+MAIN_JUDGED = 'main'
+
+
+def lapse_findings(found, root, today=None, judged=None):
+    """(errors, warnings) of the exemptions that expired (D-365). On main (judged MAIN_JUDGED) each is an error: the
+    full-suite goes red and raises the alert. Against a base (a pull request, the merge queue) one is an error only when
+    the change touches its record or what it exempts; otherwise, and with nothing judged, a warning that names it."""
+    today = today or utc_today()
+    lapsed = lapsed_tailoring(found, today)
+    if judged == MAIN_JUDGED:
+        return [f'{lapse_line(item)}; meet the target, or renew it with an independent approval (D-360)' for item in lapsed], []
+    if not lapsed:
+        return [], []
+    slacks = []
+    target_errors(found, root, today, slacks)
+    changed = set(_git(root, 'diff', '--name-only', f'{judged}...HEAD').split()) if judged else set()
+    if judged and not _git(root, 'merge-base', judged, 'HEAD').strip():  # a base it cannot read excuses nothing
+        return [f'{lapse_line(item)}, and the base {judged} cannot be read' for item in lapsed], []
+    errors, warnings = [], []
+    for item in lapsed:
+        own = {item['source'], *(source for id, source, _ in slacks if id == item['id'])}
+        if changed & own:
+            errors.append(f'{lapse_line(item)}, and this change touches {", ".join(sorted(changed & own))}')
+        else:
+            warnings.append(f'{lapse_line(item)}; main reports it (D-365), this change does not touch it')
+    return errors, warnings
+
+
 def management_findings(found, today):
     """Warnings of the standard's management: an open proposal with no deadline or past it, a decided or applied
     proposal with no decision, an active exemption past its validity or without independent approval (D-360); an error
@@ -912,17 +955,17 @@ def management_findings(found, today):
         if item['type'] == 'PROP' and item['state'] in ('decided', 'applied') and not body.get('decided_by'):
             warnings.append(f'{item["id"]}: {item["state"]} with no decision')
         if item['type'] == 'TAIL' and item['state'] == 'active':
-            if body.get('valid_until', today) < today:
+            auth = body.get('authorized_by')
+            decision = found.get(auth)
+            approved = independently_approved(decision)
+            if body.get('valid_until', today) < today and not approved:  # an approved one: lapse_findings (D-365)
                 warnings.append(f'{item["id"]}: active past its validity {body["valid_until"]}')
-            else:
-                auth = body.get('authorized_by')
-                decision = found.get(auth)
-                if not independently_approved(decision):
-                    why = ('no such decision' if decision is None else
-                           f'state {decision["state"]}' if decision.get('state') != 'accepted' else
-                           'session-decided, not independently approved' if decision.get('authority') == 'session' else
-                           'self-approved by author, not independently approved')
-                    warnings.append(f'{item["id"]}: active exemption without independent approval ({auth}: {why})')
+            elif not approved:
+                why = ('no such decision' if decision is None else
+                       f'state {decision["state"]}' if decision.get('state') != 'accepted' else
+                       'session-decided, not independently approved' if decision.get('authority') == 'session' else
+                       'self-approved by author, not independently approved')
+                warnings.append(f'{item["id"]}: active exemption without independent approval ({auth}: {why})')
     effective = sorted(id for id, item in found.items() if item['type'] == 'VER' and item['state'] == 'effective')
     if len(effective) > 1:
         errors.append(f'{", ".join(effective)}: more than one effective version of the standard')
@@ -949,20 +992,30 @@ def target_exempt(found, today):
             if item['body'].get('exempts') == TARGETS_RULE and item['body'].get('owner')]
 
 
-def target_errors(found, root, today=None):
+def target_errors(found, root, today=None, lapsed=None):
     """D-337: a limit below the whole with no exemption in force is an error. A validation on a share accepted below
     it (gte under 1, lte over 0) or a run-durations validation on a percentile under the maximum; a registry key of
     TARGET_KEYS short of its bound; an acceptance that names a conformance level (ISO/IEC 33020's N, P, L or F only
-    report). An exemption is a TAIL of the rule whose scope matches the object's id, key or path."""
+    report). An exemption is a TAIL of the rule whose scope matches the object's id, key or path. With a list `lapsed`, a
+    limit that only an expired exemption covers is added to it as (exemption, source, line), not to the errors:
+    lapse_findings judges it (D-365)."""
     from fnmatch import fnmatchcase
     root, today = Path(root), today or utc_today()
     scopes = target_exempt(found, today)
+    late = [(item['id'], item['body']['scope']) for item in lapsed_tailoring(found, today)
+            if item['body'].get('exempts') == TARGETS_RULE and item['body'].get('owner')] if lapsed is not None else []
     found_errors = []
 
     def short_of(names, what):
-        if not any(fnmatchcase(name, scope) for name in names for scope in scopes):
-            found_errors.append(f'{names[0]}: {what} accepts less than the whole with no exemption in force '
-                                f'(D-337, {TARGETS_RULE}); set it to the whole or record a tailoring with its reason and owner')
+        if any(fnmatchcase(name, scope) for name in names for scope in scopes):
+            return
+        line = (f'{names[0]}: {what} accepts less than the whole with no exemption in force '
+                f'(D-337, {TARGETS_RULE}); set it to the whole or record a tailoring with its reason and owner')
+        covered = [id for id, scope in late if any(fnmatchcase(name, scope) for name in names)]
+        if covered:
+            lapsed.extend((id, names[-1], line) for id in covered)
+        else:
+            found_errors.append(line)
 
     contract = _read_json(root / CONTRACTS_DIR / 'validation.v1.json')
     top = contract['properties']['measure']['properties']['percentile']['maximum']
@@ -3283,7 +3336,10 @@ def check(meta, found, root=None, today=None, base=None, pr_body=None, pr_title=
         managed_errors, managed_warnings = management_findings(found, today or utc_today())
         errors += managed_errors
         warnings += managed_warnings
-        errors += target_errors(found, root, today)
+        errors += target_errors(found, root, today, [])
+        late_errors, late_warnings = lapse_findings(found, root, today, base)
+        errors += late_errors
+        warnings += late_warnings
         errors += intention_lock.check_intent_objects(found, root)
         if base is not None:
             errors += intention_lock.intention_lock_errors(root, base, body=pr_body, title=pr_title)
@@ -3573,6 +3629,7 @@ def management_measure(found, today):
         'overdue': sum(1 for item in open_ones if item.get('body', {}).get('deadline', today) < today),
         'exemptions': len(approved),
         'unapproved_exemptions': len(unapproved),
+        'expired_exemptions': [detail(item, True) for item in lapsed_tailoring(found, today)],
         'active_exemptions': [detail(item, True) for item in approved] + [detail(item, False) for item in unapproved],
         'effective': sorted(id for id, item in found.items() if item['type'] == 'VER' and item['state'] == 'effective'),
     }
@@ -3971,6 +4028,8 @@ def summary(found):
     if 'stop' in found:  # D-331, D-335: the program's stop counts the systems closed, not the systems at F
         lines.append(f'stop (D-335): {len(found["stop"]["closed"])} of {found["stop"]["systems"]} system(s) closed')
     managed = found['standard_management']
+    for tail in managed.get('expired_exemptions', []):  # D-365: reported on main until the target is met or it is renewed
+        lines.append(f'EXPIRED exemption {tail["id"]}: {tail["scope"]} ({tail["authorized_by"]}), since {tail["valid_until"]}')
     active_tails = managed.get('active_exemptions', [])
     if active_tails:
         lines.append(f'exemptions (TAIL): {managed["exemptions"]} independently approved, '
