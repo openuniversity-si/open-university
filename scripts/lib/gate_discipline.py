@@ -218,7 +218,7 @@ def lane_errors(root, merge_base, files):
     """GX-21: errors when the files touch the units of several lanes (the lane is undecidable and the train would refuse
     it), listing each unit with its lane. A change touching no unit, or only shared paths, has no lane and is fine; the
     rule is train_ownership's lanes(), the one lane_of() reads (LANE-OWN)."""
-    import git_objects  # not at import: the pre-push path never judges lanes
+    import git_objects  # not at import: only what judges lanes pays for it
     import train_ownership
     tree = git_objects.Tree(root, timeout=config.get('train.git_timeout_s'))
     touched = train_ownership.UnitOwnership(tree).lanes(merge_base, files, 'HEAD')  # D-112
@@ -226,6 +226,16 @@ def lane_errors(root, merge_base, files):
         return []
     listed = ', '.join(f'{unit} ({lane})' for unit, lane in sorted(touched.items()))
     return [f'lane undecidable: the change touches units of several lanes: {listed}; split it into one PR per lane']
+
+
+def local_lanes(ctx):
+    """lane_errors as a local check (local-checks.checks, handler `gate_discipline:local_lanes`): the whole branch against
+    prepush.base_ref, not only the pushed commits, so a branch of two lanes is refused before its PR opens."""
+    found = ctx.git('merge-base', config.get('prepush.base_ref'), 'HEAD')
+    if found.returncode != 0:
+        return []
+    merge_base = found.stdout.strip()
+    return lane_errors(ctx.root, merge_base, ctx.git('diff', '--name-only', merge_base, 'HEAD').stdout.split())
 
 
 def review_of(pr):

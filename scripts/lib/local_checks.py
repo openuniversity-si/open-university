@@ -49,11 +49,11 @@ class Context:
         return subprocess.run(['git', '-C', str(self.root), *args], capture_output=True, text=True)
 
     def base(self):
-        """The ref pushed work is measured against: the branch's upstream, else origin/<integration branch>."""
+        """The ref pushed work is measured against: the branch's upstream, else prepush.base_ref (origin/main)."""
         up = self.git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}')
         if up.returncode == 0:
             return up.stdout.strip()
-        ref = 'origin/' + config.get('train.base_branch')
+        ref = config.get('prepush.base_ref')
         return ref if self.git('rev-parse', '--verify', '--quiet', ref).returncode == 0 else None
 
     def changed(self):

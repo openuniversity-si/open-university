@@ -84,7 +84,7 @@ class SeedChecks(Repo):
         self.assertEqual(local_checks.one_push_per_commit(self.ctx(refs=[('r', merged, 'r', one)])), [])
 
     def test_a_new_branch_stacked_on_a_pushed_one_counts_only_its_own_commit(self):
-        base_ref = 'refs/remotes/origin/' + local_checks.config.get('train.base_branch')
+        base_ref = 'refs/remotes/' + local_checks.config.get('prepush.base_ref')
         git(self.root, 'update-ref', base_ref, self.base)
         commit(self.root, 'a.txt')
         stacked = commit(self.root, 'b.txt')
@@ -108,7 +108,7 @@ class SeedChecks(Repo):
         (self.root / 'uncommitted.txt').write_text('x\n')
         self.assertIn('uncommitted.txt', self.ctx().changed())  # no refs: the uncommitted files and the base, if any
         git(self.root, 'remote', 'add', 'origin', str(self.root))
-        git(self.root, 'update-ref', 'refs/remotes/origin/' + local_checks.config.get('train.base_branch'), self.base)
+        git(self.root, 'update-ref', 'refs/remotes/' + local_checks.config.get('prepush.base_ref'), self.base)
         self.assertEqual(local_checks.one_push_per_commit(self.ctx()), [])
 
     def test_a_change_without_files_scans_nothing(self):
@@ -427,7 +427,8 @@ class Runner(Repo):
     def test_registry_seed_is_valid(self):
         import config
         checks = config.get('local-checks.checks')
-        self.assertEqual({c['handler'] for c in checks} - set(local_checks.HANDLERS), set())
+        for check in checks:  # a name of HANDLERS, or a module:function that exists
+            self.assertTrue(callable(local_checks.resolve(check['handler'])), check['id'])
         self.assertEqual(len({c['id'] for c in checks}), len(checks))
         self.assertGreater(config.get('local-checks.total_budget_ms'), 0)
 

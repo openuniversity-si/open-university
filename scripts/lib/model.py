@@ -3321,6 +3321,34 @@ def check(meta, found, root=None, today=None, base=None, pr_body=None, pr_title=
     return errors, warnings
 
 
+def trailer_errors(meta, found, log):
+    """The `Implements:` targets of the commits in `log` (\x1e before each, its sha and \x1f before its message) that the
+    model would refuse once they merge: a target that does not exist, or of a type a change cannot implement."""
+    allowed, errors = meta['links']['implements']['to'], []
+    for record in log.split('\x1e')[1:]:
+        sha, _, message = record.partition('\x1f')
+        for listed in TRAILER_IMPLEMENTS.findall(message):
+            for target in filter(None, (name.strip() for name in listed.split(','))):
+                kind = found[target]['type'] if target in found else None
+                if kind not in allowed:
+                    errors.append(f'commit {sha}: Implements: {target}, ' + (
+                        f'a {kind}; a change implements {", ".join(allowed)}' if kind else 'which does not exist in the model'))
+    return errors
+
+
+def local_check(ctx):
+    """The model's local check (local-checks.checks, handler `model:local_check`): before a push, what the gate refuses in
+    test_model and test_queue_checks: the errors of `check` on this tree, an installed workflow that differs from its
+    staged copy, and the Implements trailers of the pushed commits. A push of the site alone is not judged."""
+    import queue_checks
+    root = ctx.root
+    if not (root / MODEL_DIR).is_dir() or all(name.startswith('apps/') for name in ctx.changed()):
+        return []
+    meta, found, base = metamodel(root), objects(root), ctx.base()
+    errors = [*meta['errors'], *check(meta, found, root)[0], *queue_checks.check(root)]
+    return errors + (trailer_errors(meta, found, _git(root, 'log', '--format=%x1e%h%x1f%B', f'{base}..HEAD')) if base else [])
+
+
 HISTORY = ('superseded', 'deprecated', 'rejected', 'obsolete', 'retired', 'replaced', 'archived')
 
 

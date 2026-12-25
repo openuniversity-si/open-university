@@ -475,6 +475,25 @@ class PlanCompletenessAtGate(unittest.TestCase):
         self.assertIn('lane undecidable', errors[0])
         self.assertIn('admin (lane-b), engine (lane-a)', errors[0])
 
+    def test_the_local_check_judges_the_lanes_of_the_whole_branch_before_its_pr_opens(self):
+        import gate_discipline
+        import local_checks
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*args):
+                subprocess.run(['git', '-C', tmp, '-c', 'user.email=t@example.com', '-c', 'user.name=T', *args], check=True,
+                               capture_output=True)
+            self.lane_fixture(tmp)
+            self.assertEqual(gate_discipline.local_lanes(local_checks.Context(Path(tmp))), [])  # no base: not judged
+            git('update-ref', 'refs/remotes/' + gate_discipline.config.get('prepush.base_ref'), 'HEAD')
+            for name in ('scripts/engine/a.py', 'apps/admin/r.ts'):  # one push each: the branch is what crosses lanes
+                path = Path(tmp, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('x')
+                git('add', '-A')
+                git('commit', '-q', '-m', name)
+                errors = gate_discipline.local_lanes(local_checks.Context(Path(tmp)))
+                self.assertEqual(['lane undecidable' in error for error in errors], [True] if name.startswith('apps/') else [])
+
     def test_one_lane_or_no_unit_is_decidable(self):
         self.assertEqual(self.lane_errors(['scripts/engine/a.py', 'scripts/engine/b.py']), [])
         self.assertEqual(self.lane_errors(['docs/free.md']), [])
