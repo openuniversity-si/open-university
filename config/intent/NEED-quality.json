@@ -1,7 +1,7 @@
 {
   "id": "NEED-quality",
   "statement": "Every change that lands is real, independent and verified: main stays green and a defect found after the merge is rare.",
-  "state": "proposed",
+  "state": "validated",
   "owner": "Daniel",
   "refines": [
     "INT-intention-v1",

@@ -1,7 +1,7 @@
 {
   "id": "NEED-knowledge",
   "statement": "The system knows what is true about itself: every requirement, rule, element and test is data with a measure, and the chain from requirement to validation is verified.",
-  "state": "proposed",
+  "state": "validated",
   "owner": "Daniel",
   "refines": [
     "INT-padrao-dev"

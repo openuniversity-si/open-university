@@ -1,7 +1,7 @@
 {
   "id": "NEED-changeability",
   "statement": "A change touches only its own context and the cost of change stays low as the code grows.",
-  "state": "proposed",
+  "state": "validated",
   "owner": "Daniel",
   "refines": [
     "INT-padrao-dev"

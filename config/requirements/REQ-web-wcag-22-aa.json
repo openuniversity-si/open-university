@@ -5,10 +5,10 @@
   "state": "approved",
   "owner": "Daniel",
   "derives_from": [
-    "NEED-quality"
+    "NEED-learning"
   ],
   "source": "apps/web/e2e/a11y.spec.ts (D-319); W3C WCAG 2.2 and WCAG-EM 2.0",
   "target_fingerprints": {
-    "NEED-quality": "581529c9d585"
+    "NEED-learning": "2a1cf0d8cdf7"
   }
 }

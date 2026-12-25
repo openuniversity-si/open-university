@@ -434,22 +434,19 @@ class ProblemSpace(unittest.TestCase):
                     for problem in item.get('problems', [])]
         self.assertEqual(problems, [])
 
-    def test_d354_is_recorded_with_owner_authority_and_keeps_needs_proposed(self):
+    def test_d354_is_recorded_with_owner_authority_and_daniel_validated_the_needs(self):
         found = model.objects(ROOT)
         decision = found['D-354']
         self.assertEqual((decision['state'], decision['authority']), ('accepted', 'owner'))
         self.assertTrue(model.independently_approved(decision))
-        self.assertEqual(
-            problem_space.unvalidated_needs(found),
-            ['NEED-autonomy', 'NEED-changeability', 'NEED-cost', 'NEED-knowledge', 'NEED-quality', 'NEED-throughput'],
-        )
-        for ident in problem_space.unvalidated_needs(found):
-            self.assertFalse(model.covered(model.metamodel(ROOT), found[ident], model.incoming(found), found), ident)
+        self.assertEqual(problem_space.unvalidated_needs(found), [])
+        needs = sorted(id for id, item in found.items() if item['type'] == 'NEED')
+        self.assertEqual({found[ident]['state'] for ident in needs}, {'validated'})
         for ident in ('ST-capacity', 'ST-efficiency', 'ST-administration'):
             validated = found[ident]['body'].get('validated') or {}
             self.assertEqual(validated.get('by'), 'Torre', ident)
             self.assertEqual(validated.get('authority'), 'Torre por delegação do Daniel 22/11/2026', ident)
-            self.assertNotEqual(found[ident]['state'], 'proposed', ident)
+            self.assertNotEqual(found[ident]['state'], 'validated', ident)
             self.assertTrue(model.covered(model.metamodel(ROOT), found[ident], model.incoming(found), found), ident)
 
     def test_val_referencing_canonical_nc_derives_state_and_eliminates_duplicates(self):

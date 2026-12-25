@@ -1,7 +1,7 @@
 {
   "id": "REQ-deploy-1s",
   "type": "constraint",
-  "statement": "When a merge lands on main, its deploy completes within 1 s, every one of them (D-337: the whole sample; the median only reports).",
+  "statement": "When a merge that changes only code lands on main, that code is live within 1 s of the doorbell hearing the push, every one of them (D-337, D-345: the whole sample; the median only reports). A merge that needs a build (an image, a stack, a migration) is outside this limit; its time is recorded as the slow path's cost.",
   "state": "approved",
   "owner": "Daniel",
   "derives_from": [
@@ -10,6 +10,6 @@
   "source": "docs/programs/padrao-dev/avaliacao.md#Pedido",
   "verification": "validation",
   "target_fingerprints": {
-    "NEED-throughput": "d47e3f6e5ae7"
+    "NEED-throughput": "368f7f78789a"
   }
 }

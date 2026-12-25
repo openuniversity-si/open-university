@@ -5,10 +5,10 @@
   "state": "approved",
   "owner": "Daniel",
   "derives_from": [
-    "NEED-quality"
+    "NEED-learning"
   ],
   "source": "Lei 13.709/2018 (LGPD), art. 7, 18, 19 and 37; docs/programs/padrao-dev/phases/F7.md",
   "target_fingerprints": {
-    "NEED-quality": "581529c9d585"
+    "NEED-learning": "2a1cf0d8cdf7"
   }
 }

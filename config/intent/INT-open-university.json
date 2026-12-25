@@ -1,0 +1,7 @@
+{
+  "id": "INT-open-university",
+  "statement": "Open University: great lectures, arranged in order and made to be a pleasure to enter. Universal, free and luxurious: a learner finds a course, follows its lessons in order and keeps their progress, on any device and with any ability.",
+  "state": "active",
+  "owner": "Daniel",
+  "source": "apps/web/content/site/site-data.v2.json"
+}

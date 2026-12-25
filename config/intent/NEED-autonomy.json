@@ -1,7 +1,7 @@
 {
   "id": "NEED-autonomy",
   "statement": "The flow never waits for Daniel except for a login, a credential, money or other people.",
-  "state": "proposed",
+  "state": "validated",
   "owner": "Daniel",
   "refines": [
     "INT-intention-v1",

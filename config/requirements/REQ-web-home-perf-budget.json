@@ -5,10 +5,10 @@
   "state": "approved",
   "owner": "Daniel",
   "derives_from": [
-    "NEED-quality"
+    "NEED-learning"
   ],
   "source": "apps/web/scripts/lib/perf-budget.ts (PERF_BUDGET, D-319)",
   "target_fingerprints": {
-    "NEED-quality": "581529c9d585"
+    "NEED-learning": "2a1cf0d8cdf7"
   }
 }
