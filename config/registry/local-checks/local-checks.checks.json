@@ -88,6 +88,22 @@
       "handler": "decision_table",
       "stage": "local",
       "enabled": true
+    },
+    {
+      "id": "lanes",
+      "owner": "engine-gate-verdict",
+      "budget_ms": 3000,
+      "handler": "gate_discipline:local_lanes",
+      "stage": "local",
+      "enabled": true
+    },
+    {
+      "id": "model",
+      "owner": "engine-model",
+      "budget_ms": 12000,
+      "handler": "model:local_check",
+      "stage": "local",
+      "enabled": true
     }
   ],
   "x-unit": "targets",

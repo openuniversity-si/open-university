@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / 'scripts' / 'lib'))
@@ -1952,6 +1953,21 @@ class RealRepository(unittest.TestCase):
         perf = tests['TEST:apps/web/scripts/lib/perf-budget-home.test.ts']
         self.assertEqual(perf['links'], [{'type': 'verifies', 'target': 'REQ-web-home-perf-budget'}])
         self.assertFalse([name for name in tests if name.startswith('TEST:apps/web/') and not tests[name]['links']])
+
+    def test_the_local_check_refuses_what_the_model_would_refuse_after_the_merge(self):
+        import local_checks
+        meta = model.metamodel(ROOT)
+        found = {id: {'type': kind} for id, kind in (('REQ-a', 'REQ'), ('UNIT:a', 'UNIT'), ('D-1', 'D'), ('VAL-a', 'VAL'))}
+        log = '\x1eabc\x1fsubject\n\nImplements: REQ-a, UNIT:a, D-1\n\x1edef\x1fother\n\nImplements: VAL-a, UNIT:gone\n'
+        errors = model.trailer_errors(meta, found, log)
+        self.assertEqual([error.split(',')[0] for error in errors],
+                         ['commit def: Implements: VAL-a', 'commit def: Implements: UNIT:gone'])
+        ctx = local_checks.Context(ROOT)
+        ctx._changed = ['apps/web/a.ts']
+        with mock.patch.object(model, 'objects', side_effect=AssertionError('a push of the site alone is not judged')):
+            self.assertEqual(model.local_check(ctx), [])
+        ctx._changed = ['scripts/model']
+        self.assertEqual(model.local_check(ctx), [])
 
     def test_the_metamodel_of_this_checkout_is_valid_and_has_a_type_for_every_system(self):
         meta = model.metamodel(ROOT)
