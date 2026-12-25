@@ -33,6 +33,14 @@ WINDOW = timedelta(seconds=config.get('gate-flake.quarantine_window_s'))
 NOW = datetime.fromtimestamp(0, timezone.utc) + WINDOW + WINDOW  # a fixed clock, a whole window after the epoch
 
 
+def setUpModule():
+    """The attribution is off in the registry (D-337); these tests prove it with the switch on."""
+    setting = gate_flake.setting
+    patch = mock.patch.object(gate_flake, 'setting', lambda name: True if name == 'enabled' else setting(name))
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
 class Runner:
     """The re-run: each named test's result ('PASS' or 'FAIL'); a test it does not name has no result."""
 
@@ -150,6 +158,9 @@ class Attribute(unittest.TestCase):
         (self.logs / 'typecheck.log').write_text('src/a.test.ts > b\nAssertionError: x\n')
         self.attribute(report, runner)
         self.assertEqual((runner.calls, report['result']), ([], 'FAIL'))
+
+    def test_the_registry_leaves_the_excuse_off(self):  # D-337, STD-targets-full
+        self.assertIs(config.get('gate-flake.enabled'), False)
 
     def test_the_switch_off_and_a_passing_run_rerun_nothing(self):
         self.records(A)

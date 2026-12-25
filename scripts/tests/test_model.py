@@ -2001,7 +2001,8 @@ class RealRepository(unittest.TestCase):
         self.assertIn('chain:', model.summary(result))
         self.assertIn(('ARC-delivery', 'ARC-measurement'), result['architecture']['cli']['upward'])
         self.assertIn('cli couplings:', model.summary(result))
-        self.assertIn('exemptions (TAIL):', model.summary(result))
+        in_force = result['standard_management']['exemptions'] or result['standard_management']['unapproved_exemptions']
+        self.assertEqual('exemptions (TAIL):' in model.summary(result), bool(in_force))
 
     def test_d356_scope_accepted_contract_active_and_slo_budgets_excludes_commit_counts(self):
         found = model.objects(ROOT)
@@ -2030,11 +2031,11 @@ class RealRepository(unittest.TestCase):
         self.assertEqual(found['D-343']['authority'], 'session')
         self.assertEqual(found['D-344']['authority'], 'session')
         revoked_tails = ('TAIL-site-csp-inline', 'TAIL-gate-fork-workflow', 'TAIL-ssdf-pw2-gate')
-        approved_tails = ('TAIL-targets-budget-tolerance', 'TAIL-targets-flake-excuse', 'TAIL-targets-web-coverage')
+        ended_tails = ('TAIL-targets-budget-tolerance', 'TAIL-targets-flake-excuse', 'TAIL-targets-web-coverage')
         for tail_id in revoked_tails:
             self.assertEqual(found[tail_id]['state'], 'revoked', tail_id)
-        for tail_id in approved_tails:
-            self.assertEqual(found[tail_id]['state'], 'active', tail_id)
+        for tail_id in ended_tails:  # their targets are at the whole now; test_this_checkout_holds_every_target proves it
+            self.assertEqual(found[tail_id]['state'], 'expired', tail_id)
         exempt = model.exempted_ids(found, model.utc_today())
         open_targets = ('CTRL-ssdf-pw.2', 'CTRL-ssdf-pw.9', 'THREAT-gate')
         for ident in open_targets:
@@ -2049,12 +2050,11 @@ class RealRepository(unittest.TestCase):
         self.assertFalse(result['systems']['knowledge']['closed'])
         for ident in open_targets:
             self.assertIn(ident, result['systems']['security']['nonconformant'])
-        self.assertEqual(result['standard_management']['exemptions'], len(approved_tails))
+        self.assertEqual(result['standard_management']['exemptions'], 0)
         self.assertEqual(result['standard_management']['unapproved_exemptions'], 0)
         text = model.summary(result)
-        for tail_id in revoked_tails:
+        for tail_id in revoked_tails + ended_tails:
             self.assertNotIn(tail_id, text)
-        self.assertIn('TAIL-targets-budget-tolerance: [approved]', text)
 
     def test_the_systems_split_into_a_management_and_an_engineering_group_reported_apart(self):
         # D-330: management holds intent, work, decisions and measurement; every other system is engineering
