@@ -47,7 +47,8 @@ Falha transitória de rede se diagnostica e tenta resolver antes de parar.
    Para uma branch sem PR, busque o ref e compare seu head com a base (`git merge-base --is-ancestor <sha>
    origin/main`): branch já integrada não ocupa a unidade.
 3. **Fila e programa ativo:** leia o programa corrente (`docs/programs/padrao-dev/`), o espaço do problema
-   (`config/problem/`) e a saída de `scripts/model measure`. Os programas legados da era Origin (incluindo
+   (`config/problem/`) e a saída de `scripts/model measure` (só lê; `--refresh` renova antes os retratos de
+   `config/validation/`, que são arquivos versionados). Os programas legados da era Origin (incluindo
    `docs/programs/vazao/fila.md`, arquivado sob D-314) são histórico e não são a fila viva. Desconte entregas
    confirmadas no passo 1, respeite dependências e exclua claims do passo 2.
 4. **Estado, decisões e histórico:** confira `scripts/model measure`, `scripts/deploy status`, as decisões recentes em
