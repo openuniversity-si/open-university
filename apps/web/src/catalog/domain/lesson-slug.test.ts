@@ -110,6 +110,11 @@ describe("planSlugBatch", () => {
     expect(caught(() => plan([{ lessonId: "l1", slug: "x" }, { lessonId: "l1", slug: "y" }]))).toMatchObject({ code: "unprocessable" });
   });
 
+  it("leaves alone a redirect into a lesson the batch does not move", () => {
+    const result = plan([{ lessonId: "l1", slug: "x" }], [{ from: "/c/alpha/c0", to: "/c/alpha/c" }]);
+    expect([result.flattened, result.removed]).toEqual([[], []]);
+  });
+
   it("matches planSlugChange for a single change", () => {
     const redirects = [{ from: "/c/alpha/z", to: "/c/alpha/a" }, { from: "/c/alpha/x", to: "/c/alpha/a" }];
     const single = planSlugChange(redirects, "/c/alpha/a", "/c/alpha/x");
